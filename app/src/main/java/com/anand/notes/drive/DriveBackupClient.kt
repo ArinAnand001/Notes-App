@@ -2,13 +2,16 @@ package com.anand.notes.drive
 import com.anand.notes.data.NoteEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 data class DriveBackupResult(val notes: List<NoteEntity>, val createdNewBackup: Boolean)
 
@@ -16,6 +19,11 @@ data class DriveBackupResult(val notes: List<NoteEntity>, val createdNewBackup: 
 object DriveBackupClient {
     const val APP_DATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
     private const val BACKUP_FILE_NAME = "arins_notes_backup.json"
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
 
     suspend fun backupAndMerge(localNotes: List<NoteEntity>, accessToken: String): DriveBackupResult =
         withContext(Dispatchers.IO) {
@@ -75,9 +83,13 @@ object DriveBackupClient {
             append(payload).append("\r\n")
             append("--").append(boundary).append("--\r\n")
         }
-        requestText("POST",
+        requestText(
+            "POST",
             "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name",
-            token, multipart, "multipart/related; boundary=$boundary")
+            token,
+            multipart,
+            "multipart/related; boundary=$boundary"
+        )
     }
 
     private fun updateBackup(fileId: String, payload: String, token: String) {
@@ -120,36 +132,36 @@ object DriveBackupClient {
         body: String? = null,
         contentType: String = "application/json; charset=UTF-8"
     ): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 20_000
-            readTimeout = 30_000
-            setRequestProperty("Authorization", "Bearer $token")
-            setRequestProperty("Accept", "application/json")
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", contentType)
-            }
+        val builder = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+        val requestBody = body?.toRequestBody(contentType.toMediaType())
+        val request = when (method) {
+            "GET" -> builder.get().build()
+            "POST" -> builder.post(requireNotNull(requestBody) { "POST requires a body." }).build()
+            "PATCH" -> builder.patch(requireNotNull(requestBody) { "PATCH requires a body." }).build()
+            else -> throw IllegalArgumentException("Unsupported Drive request method: $method")
         }
-        try {
-            if (body != null) connection.outputStream.use {
-                it.write(body.toByteArray(Charsets.UTF_8))
-            }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
+
+        http.newCall(request).execute().use { response ->
+            val responseText = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
                 val detail = try {
-                    val error = JSONObject(response)
+                    val error = JSONObject(responseText)
                     error.optString("message").ifBlank {
                         error.optJSONObject("error")?.optString("message").orEmpty()
                     }
-                } catch (_: Exception) { response.take(300) }
-                throw IOException("Google Drive request failed ($code): " +
-                    detail.ifBlank { "Check Drive API access and Google permissions." })
+                } catch (_: Exception) {
+                    responseText.take(300)
+                }
+                throw IOException(
+                    "Google Drive request failed (" + response.code + "): " +
+                        detail.ifBlank { "Check Drive API access and Google permissions." }
+                )
             }
-            return response
-        } finally { connection.disconnect() }
+            return responseText
+        }
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
