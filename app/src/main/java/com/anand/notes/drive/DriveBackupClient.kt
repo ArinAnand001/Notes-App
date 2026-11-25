@@ -69,7 +69,7 @@ object DriveBackupClient {
                     isPinned = item.optBoolean("isPinned", false),
                     isStarred = item.optBoolean("isStarred", false),
                     category = item.optString("category", "General"),
-                    imageUris = item.optString("imageUris", "[]")
+                    imageUris = "[]"
                 ))
             }
         }
@@ -116,7 +116,7 @@ object DriveBackupClient {
                 .put("isPinned", note.isPinned)
                 .put("isStarred", note.isStarred)
                 .put("category", note.category)
-                .put("imageUris", note.imageUris))
+                .put("imageUris", "[]"))
         }
         return JSONObject().put("schemaVersion", 2).put("app", "MyNotes")
             .put("exportedAt", System.currentTimeMillis()).put("notes", array).toString()
