@@ -1,6 +1,14 @@
 package com.anand.notes
 
 import android.os.Bundle
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -8,6 +16,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +28,7 @@ import com.anand.notes.security.PinLockManager
 import com.anand.notes.ui.NotesScreen
 import com.anand.notes.ui.NotesViewModel
 import com.anand.notes.ui.PinLockScreen
+import com.anand.notes.update.AppUpdateManager
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
@@ -30,6 +41,23 @@ class MainActivity : ComponentActivity() {
     private var isLocked by mutableStateOf(false)
     private var isPickingMedia = false
     private var darkTheme by mutableStateOf(true)
+    private var updateDownloadId: Long? = null
+    private val updateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (completedId != updateDownloadId) return
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val query = DownloadManager.Query().setFilterById(completedId)
+            manager.query(query).use { cursor ->
+                if (cursor != null && cursor.moveToFirst()) {
+                    val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) installDownloadedUpdate()
+                    else showMessage("Update download failed. Please try again.")
+                }
+            }
+        }
+    }
 
     private val driveAuthorizationLauncher =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -51,6 +79,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ContextCompat.registerReceiver(
+            this, updateReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         isLocked = PinLockManager.hasPin(this)
         darkTheme = PinLockManager.isDarkTheme(this)
         applyScreenshotSetting()
@@ -99,11 +131,55 @@ class MainActivity : ComponentActivity() {
                         applyScreenshotSetting()
                     },
                     onPickingMediaChange = { isPickingMedia = it },
-                    onCheckUpdates = {
-                        showMessage("Installed version: " + BuildConfig.VERSION_NAME)
-                    }
+                    onCheckUpdates = ::checkForAppUpdates
                 )
             }
+        }
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(updateReceiver) }
+        super.onDestroy()
+    }
+
+    private fun checkForAppUpdates() {
+        lifecycleScope.launch {
+            showMessage("Checking for updates…")
+            try {
+                val update = AppUpdateManager.checkForUpdate(BuildConfig.VERSION_CODE)
+                if (update == null) {
+                    showMessage("My Notes is up to date · " + BuildConfig.VERSION_NAME)
+                } else {
+                    showMessage("Version ${update.versionName} found. Downloading update…")
+                    updateDownloadId = AppUpdateManager.download(this@MainActivity, update.apkUrl)
+                }
+            } catch (error: Exception) {
+                showMessage(error.localizedMessage ?: "Could not check for updates.")
+            }
+        }
+    }
+
+    private fun installDownloadedUpdate() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            showMessage("Allow My Notes to install updates, then tap App Update again.")
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    .setData(Uri.parse("package:$packageName"))
+            )
+            return
+        }
+        try {
+            val apk = java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS),
+                "my-notes-update.apk")
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+            val installIntent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(installIntent)
+        } catch (error: Exception) {
+            showMessage(error.localizedMessage ?: "Could not open the Android installer.")
         }
     }
 
