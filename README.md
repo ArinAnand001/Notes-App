@@ -83,3 +83,5 @@ docs/
 
 
 The CI job installs Android SDK Platform 36 and Build Tools 36.0.0 before building.
+
+The CI setup installs platform-tools and the Android 36 platform explicitly.
