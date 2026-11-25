@@ -403,27 +403,32 @@ fun NotesScreen(
                     Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp)
                 ) {
                     Spacer(Modifier.height(8.dp))
-                    NotesHero(
-                        noteCount = notes.count { !it.isDeleted },
-                        photoCount = notes.sumOf { decodePhotoUris(it.imageUris).size },
-                        darkTheme = darkTheme
-                    )
-                    Spacer(Modifier.height(14.dp))
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        (listOf("All") + NoteCategories).forEach { category ->
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        (listOf("All") + allCategories).forEach { category ->
                             FilterChip(
                                 selected = selectedCategory == category,
                                 onClick = { selectedCategory = category },
                                 label = { Text(category) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = if (darkTheme) Color(0xFF343052) else Color(0xFFEAE7FF),
+                                    selectedContainerColor = if (darkTheme) Color(0xFF42234F) else Color(0xFFEAE7FF),
                                     selectedLabelColor = accentColor(darkTheme),
                                     containerColor = cardBackground(darkTheme),
                                     labelColor = secondaryText(darkTheme)
                                 )
                             )
                         }
+                        FilterChip(
+                            selected = false,
+                            onClick = { newCategoryName = ""; categoryDialogOpen = true },
+                            label = { Text("+ New") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF42234F),
+                                containerColor = cardBackground(darkTheme),
+                                labelColor = accentColor(darkTheme)
+                            )
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     if (visibleNotes.isEmpty()) {
