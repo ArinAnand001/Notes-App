@@ -465,7 +465,7 @@ fun NotesScreen(
                                 item(span = { GridItemSpan(2) }) { SectionLabel("Pinned") }
                                 gridItems(pinnedNotes, key = { it.id }) { note ->
                                     NoteCard(note, darkTheme, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
-                                        { deleteTarget = note },
+                                        { deleteTarget = note; trashMode = false },
                                         { viewModel.setStarred(note, !note.isStarred) },
                                         { viewModel.setPinned(note, !note.isPinned) }, { viewModel.archiveNote(note) })
                                 }
@@ -590,6 +590,7 @@ private fun NotesGrid(
     viewModel: NotesViewModel,
     modifier: Modifier = Modifier
 ) {
+    var deleteTarget by remember { mutableStateOf<NoteEntity?>(null) }
     if (notes.isEmpty()) EmptyNotes(modifier)
     else LazyVerticalGrid(
         columns = GridCells.Fixed(2), modifier = modifier,
@@ -598,10 +599,14 @@ private fun NotesGrid(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         gridItems(notes, key = { it.id }) { note ->
-            NoteCard(note, darkTheme, { onOpen(note) }, { viewModel.moveToTrash(note) },
+            NoteCard(note, darkTheme, { onOpen(note) }, { deleteTarget = note },
                 { viewModel.setStarred(note, !note.isStarred) },
-                { viewModel.setPinned(note, !note.isPinned) })
+                { viewModel.setPinned(note, !note.isPinned) }, { viewModel.archiveNote(note) })
         }
+    }
+    if (deleteTarget != null) {
+        val target = deleteTarget!!
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("Move to Trash?") }, text = { Text("This note will stay in Trash for 7 days before permanent deletion.") }, confirmButton = { TextButton(onClick = { viewModel.moveToTrash(target); deleteTarget = null }) { Text("Move to Trash") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
     }
 }
 
