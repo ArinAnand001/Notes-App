@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: NotesViewModel by viewModels()
     private var isLocked by mutableStateOf(false)
     private var isPickingMedia = false
+    private var darkTheme by mutableStateOf(true)
 
     private val driveAuthorizationLauncher =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         isLocked = PinLockManager.hasPin(this)
+        darkTheme = PinLockManager.isDarkTheme(this)
         applyScreenshotSetting()
 
         lifecycleScope.launch {
@@ -69,6 +71,11 @@ class MainActivity : ComponentActivity() {
             } else {
                 NotesScreen(
                     viewModel = viewModel,
+                    darkTheme = darkTheme,
+                    onDarkThemeChange = { enabled ->
+                        PinLockManager.setDarkTheme(this, enabled)
+                        darkTheme = enabled
+                    },
                     onGoogleSignIn = ::signInWithGoogle,
                     onGoogleSignOut = ::signOutGoogle,
                     onDriveBackup = ::requestDriveAccess,

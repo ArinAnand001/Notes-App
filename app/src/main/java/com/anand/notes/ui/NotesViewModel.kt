@@ -36,7 +36,8 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         title: String,
         content: String,
         category: String = existing?.category ?: "General",
-        imageUris: List<String> = existing?.let { decodeNotePhotoUris(it.imageUris) } ?: emptyList()
+        imageUris: List<String> = existing?.let { decodeNotePhotoUris(it.imageUris) } ?: emptyList(),
+        isPinned: Boolean = existing?.isPinned ?: false
     ) {
         val now = System.currentTimeMillis()
         val cleanTitle = title.trim().ifBlank { "Untitled note" }
@@ -46,6 +47,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 content = content,
                 category = category,
                 imageUris = encodeNotePhotoUris(imageUris),
+                isPinned = isPinned,
                 updatedAt = now,
                 isDeleted = false
             ) ?: NoteEntity(
@@ -54,6 +56,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 content = content,
                 category = category,
                 imageUris = encodeNotePhotoUris(imageUris),
+                isPinned = isPinned,
                 createdAt = now,
                 updatedAt = now
             )

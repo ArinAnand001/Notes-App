@@ -21,6 +21,7 @@ object PinLockManager {
     private const val KEY_ALIAS = "my_notes_pin_hmac_v1"
     private const val AUTO_LOCK = "auto_lock"
     private const val BLOCK_SCREENSHOTS = "block_screenshots"
+    private const val DARK_THEME = "dark_theme"
 
     fun hasPin(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -65,6 +66,13 @@ object PinLockManager {
     fun setAutoLockEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(AUTO_LOCK, enabled).apply()
+    }
+
+    fun isDarkTheme(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(DARK_THEME, true)
+
+    fun setDarkTheme(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DARK_THEME, enabled).apply()
     }
 
     fun blocksScreenshots(context: Context): Boolean =

@@ -69,6 +69,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -110,6 +111,8 @@ private enum class MainTab { CATEGORIES, SEARCH, STARRED, SETTINGS }
 @Composable
 fun NotesScreen(
     viewModel: NotesViewModel,
+    darkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
     onGoogleSignIn: () -> Unit,
     onGoogleSignOut: () -> Unit,
     onDriveBackup: () -> Unit,
@@ -162,12 +165,14 @@ fun NotesScreen(
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme.copy(
             primary = Accent, onPrimary = Color(0xFF1D1024), secondary = Gold,
-            background = AppBackground, surface = CardBackground,
-            onSurface = Color(0xFFF4ECF8), onBackground = Color(0xFFF4ECF8)
+            background = if (darkTheme) Color.Black else Color(0xFFF7F5F9),
+            surface = if (darkTheme) Color(0xFF171717) else Color.White,
+            onSurface = if (darkTheme) Color.White else Color(0xFF211B24),
+            onBackground = if (darkTheme) Color.White else Color(0xFF211B24)
         )
     ) {
         Scaffold(
-            containerColor = AppBackground,
+            containerColor = if (darkTheme) Color.Black else Color(0xFFF7F5F9),
             topBar = {
                 TopAppBar(
                     title = {
@@ -261,6 +266,7 @@ fun NotesScreen(
                     blockScreenshots = blockScreenshots, onBlockScreenshotsChange = onBlockScreenshotsChange,
                     onGoogleSignIn = onGoogleSignIn, onGoogleSignOut = onGoogleSignOut,
                     onDriveBackup = onDriveBackup, onCheckUpdates = onCheckUpdates,
+                    darkTheme = darkTheme, onDarkThemeChange = onDarkThemeChange,
                     modifier = Modifier.padding(padding)
                 )
                 MainTab.SEARCH -> Column(
@@ -275,7 +281,7 @@ fun NotesScreen(
                         shape = RoundedCornerShape(24.dp)
                     )
                     Spacer(Modifier.height(12.dp))
-                    NotesGrid(visibleNotes, { editingNote = it; pendingPhotos = decodePhotoUris(it.imageUris); editorOpen = true },
+                    NotesGrid(visibleNotes, darkTheme, { editingNote = it; pendingPhotos = decodePhotoUris(it.imageUris); editorOpen = true },
                         viewModel, Modifier.weight(1f))
                 }
                 MainTab.STARRED -> Column(
@@ -315,7 +321,7 @@ fun NotesScreen(
                             if (pinnedNotes.isNotEmpty() && selectedCategory == "All") {
                                 item(span = { GridItemSpan(2) }) { SectionLabel("Pinned") }
                                 gridItems(pinnedNotes, key = { it.id }) { note ->
-                                    NoteCard(note, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
+                                    NoteCard(note, darkTheme, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
                                         { viewModel.moveToTrash(note) },
                                         { viewModel.setStarred(note, !note.isStarred) },
                                         { viewModel.setPinned(note, !note.isPinned) })
@@ -325,7 +331,7 @@ fun NotesScreen(
                                 SectionLabel(if (selectedCategory == "All") "Others" else selectedCategory)
                             }
                             gridItems(if (selectedCategory == "All") otherNotes else visibleNotes, key = { it.id }) { note ->
-                                NoteCard(note, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
+                                NoteCard(note, darkTheme, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
                                     { viewModel.moveToTrash(note) },
                                     { viewModel.setStarred(note, !note.isStarred) },
                                     { viewModel.setPinned(note, !note.isPinned) })
@@ -339,14 +345,14 @@ fun NotesScreen(
 
     if (editorOpen) {
         NoteEditorDialog(
-            note = editingNote, initialPhotos = pendingPhotos,
+            note = editingNote, initialPhotos = pendingPhotos, darkTheme = darkTheme,
             onPickPhotos = {
                 onPickingMediaChange(true)
                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
             onDismiss = { editorOpen = false; onPickingMediaChange(false) },
-            onSave = { title, body, category, photoUris ->
-                viewModel.saveNote(editingNote, title, body, category, photoUris)
+            onSave = { title, body, category, photoUris, pinned ->
+                viewModel.saveNote(editingNote, title, body, category, photoUris, pinned)
                 editorOpen = false
             }
         )
@@ -363,7 +369,7 @@ private fun SectionLabel(label: String) {
 
 @Composable
 private fun NotesGrid(
-    notes: List<NoteEntity>,
+    notes: List<NoteEntity>, darkTheme: Boolean,
     onOpen: (NoteEntity) -> Unit,
     viewModel: NotesViewModel,
     modifier: Modifier = Modifier
@@ -376,7 +382,7 @@ private fun NotesGrid(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         gridItems(notes, key = { it.id }) { note ->
-            NoteCard(note, { onOpen(note) }, { viewModel.moveToTrash(note) },
+            NoteCard(note, darkTheme, { onOpen(note) }, { viewModel.moveToTrash(note) },
                 { viewModel.setStarred(note, !note.isStarred) },
                 { viewModel.setPinned(note, !note.isPinned) })
         }
@@ -397,11 +403,11 @@ private fun EmptyNotes(modifier: Modifier = Modifier) {
 
 @Composable
 private fun NoteCard(
-    note: NoteEntity, onOpen: () -> Unit, onDelete: () -> Unit, onStar: () -> Unit, onPin: () -> Unit
+    note: NoteEntity, darkTheme: Boolean, onOpen: () -> Unit, onDelete: () -> Unit, onStar: () -> Unit, onPin: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D141F)),
+        colors = CardDefaults.cardColors(containerColor = if (darkTheme) Color(0xFF171717) else Color.White),
         shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, CardBorder)
     ) {
         Column(Modifier.padding(10.dp)) {
@@ -412,16 +418,16 @@ private fun NoteCard(
                 if (photos.size > 1) Text("+" + (photos.size - 1) + " more photos",
                     color = Muted, style = MaterialTheme.typography.labelSmall)
             }
-            Text(note.title.ifBlank { "Untitled note" }, fontWeight = FontWeight.SemiBold,
+            Text(note.title.ifBlank { "Untitled note" }, color = if (darkTheme) Color.White else Color(0xFF211B24), fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note.content.isNotBlank()) {
                 Spacer(Modifier.height(5.dp))
-                Text(note.content, color = Muted, maxLines = 5, overflow = TextOverflow.Ellipsis,
+                Text(note.content, color = if (darkTheme) Color(0xFFCCCCCC) else Color(0xFF625B66), maxLines = 5, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(9.dp))
             Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)),
-                color = Color(0xFF99889F), style = MaterialTheme.typography.labelSmall)
+                color = if (darkTheme) Color(0xFFAAAAAA) else Color(0xFF77717B), style = MaterialTheme.typography.labelSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onPin, modifier = Modifier.size(30.dp)) {
@@ -473,37 +479,54 @@ private fun NotePhoto(uriText: String, modifier: Modifier = Modifier) {
 private fun NoteEditorDialog(
     note: NoteEntity?,
     initialPhotos: List<String>,
+    darkTheme: Boolean,
     onPickPhotos: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, List<String>) -> Unit
+    onSave: (String, String, String, List<String>, Boolean) -> Unit
 ) {
     var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
     var content by remember(note?.id) { mutableStateOf(note?.content.orEmpty()) }
     var category by remember(note?.id) { mutableStateOf(note?.category ?: "General") }
     var photos by remember(note?.id, initialPhotos) { mutableStateOf(initialPhotos) }
     var categoryMenu by remember { mutableStateOf(false) }
+    var pinned by remember(note?.id) { mutableStateOf(note?.isPinned ?: false) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.90f),
-            shape = RoundedCornerShape(24.dp), color = Color(0xFF1E1422),
+            shape = RoundedCornerShape(24.dp), color = if (darkTheme) Color(0xFF101010) else Color(0xFFFFFFFF),
             border = BorderStroke(1.dp, CardBorder)
         ) {
             Column(Modifier.fillMaxSize().padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
                     Text(if (note == null) "New note" else "Edit note",
+                        color = if (darkTheme) Color.White else Color(0xFF211B24),
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { onSave(title, content, category, photos) }) {
+                    TextButton(onClick = { pinned = !pinned }) {
+                        Icon(Icons.Default.Bookmarks, contentDescription = "Pin note",
+                            tint = if (pinned) Gold else if (darkTheme) Color.White else Color(0xFF554B5A))
+                        Text(if (pinned) "Pinned" else "Pin", color = if (pinned) Gold else Accent)
+                    }
+                    TextButton(onClick = { onSave(title, content, category, photos, pinned) }) {
                         Text("Save", color = Accent)
                     }
                 }
                 OutlinedTextField(value = title, onValueChange = { title = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("Title") })
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (darkTheme) Color.White else Color(0xFF211B24)),
+                    colors = TextFieldDefaults.colors(
+                        focusedTextColor = if (darkTheme) Color.White else Color(0xFF211B24),
+                        unfocusedTextColor = if (darkTheme) Color.White else Color(0xFF211B24),
+                        focusedContainerColor = if (darkTheme) Color(0xFF080808) else Color(0xFFF8F6FA),
+                        unfocusedContainerColor = if (darkTheme) Color(0xFF080808) else Color(0xFFF8F6FA),
+                        focusedPlaceholderColor = if (darkTheme) Color(0xFFBDBDBD) else Color(0xFF77717B),
+                        unfocusedPlaceholderColor = if (darkTheme) Color(0xFFBDBDBD) else Color(0xFF77717B),
+                        cursorColor = Accent
+                    ), placeholder = { Text("Title") })
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Category", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Text("Category", color = if (darkTheme) Color(0xFFCCCCCC) else Color(0xFF625B66), style = MaterialTheme.typography.labelMedium)
                     Box {
                         TextButton(onClick = { categoryMenu = true }) { Text(category, color = Accent) }
                         DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
@@ -542,6 +565,16 @@ private fun NoteEditorDialog(
                 OutlinedTextField(
                     value = content, onValueChange = { content = it },
                     modifier = Modifier.fillMaxWidth().weight(1f),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (darkTheme) Color.White else Color(0xFF211B24)),
+                    colors = TextFieldDefaults.colors(
+                        focusedTextColor = if (darkTheme) Color.White else Color(0xFF211B24),
+                        unfocusedTextColor = if (darkTheme) Color.White else Color(0xFF211B24),
+                        focusedContainerColor = if (darkTheme) Color(0xFF080808) else Color(0xFFF8F6FA),
+                        unfocusedContainerColor = if (darkTheme) Color(0xFF080808) else Color(0xFFF8F6FA),
+                        focusedPlaceholderColor = if (darkTheme) Color(0xFFBDBDBD) else Color(0xFF77717B),
+                        unfocusedPlaceholderColor = if (darkTheme) Color(0xFFBDBDBD) else Color(0xFF77717B),
+                        cursorColor = Accent
+                    ),
                     placeholder = { Text("Write something...") }, minLines = 8
                 )
                 Text(photos.size.toString() + "/10 photos attached", color = Muted,
@@ -553,7 +586,7 @@ private fun NoteEditorDialog(
 
 @Composable
 private fun SettingsScreen(
-    user: GoogleUser?, noteCount: Int, photoCount: Int,
+    user: GoogleUser?, noteCount: Int, photoCount: Int, darkTheme: Boolean, onDarkThemeChange: (Boolean) -> Unit,
     pinEnabled: Boolean, onPinSet: (String) -> Unit, onPinClear: () -> Unit,
     onVerifyPin: (String) -> Boolean, autoLock: Boolean, onAutoLockChange: (Boolean) -> Unit,
     blockScreenshots: Boolean, onBlockScreenshotsChange: (Boolean) -> Unit,
@@ -604,7 +637,7 @@ private fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            SettingsSection("ACCOUNT") {
+            SettingsSection("ACCOUNT", darkTheme) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = CircleShape, color = Color(0xFF633D7D), modifier = Modifier.size(46.dp)) {
                         Box(contentAlignment = Alignment.Center) {
@@ -629,7 +662,7 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("GOOGLE BACKUP") {
+            SettingsSection("GOOGLE BACKUP", darkTheme) {
                 SettingsRow(Icons.Default.CloudUpload, "Google Drive backup",
                     if (user == null) "Sign in to back up your notes" else "Connected as " + user.email,
                     { if (user == null) onGoogleSignIn() else onDriveBackup() })
@@ -645,7 +678,7 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("SECURITY") {
+            SettingsSection("SECURITY", darkTheme) {
                 SettingsSwitchRow(Icons.Default.Lock, "App lock",
                     if (pinIsEnabled) "Protected with a 4-digit PIN" else "Lock My Notes with a 4-digit PIN",
                     pinIsEnabled, { enabled ->
@@ -667,7 +700,14 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("APP") {
+            SettingsSection("APPEARANCE", darkTheme) {
+                SettingsSwitchRow(Icons.Default.Settings, "Dark theme",
+                    if (darkTheme) "Switch to light appearance" else "Switch to dark appearance",
+                    darkTheme, onDarkThemeChange)
+            }
+        }
+        item {
+            SettingsSection("APP", darkTheme) {
                 SettingsRow(Icons.Default.SystemUpdate, "App update",
                     "Version " + BuildConfig.VERSION_NAME + " · Check for updates", onCheckUpdates)
                 Divider(color = CardBorder)
@@ -737,13 +777,13 @@ private fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+private fun SettingsSection(title: String, darkTheme: Boolean, content: @Composable () -> Unit) {
     Column {
-        Text(title, color = Gold, style = MaterialTheme.typography.labelSmall,
+        Text(title, color = if (darkTheme) Gold else Color(0xFF75562D), style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
             modifier = Modifier.padding(start = 3.dp, bottom = 8.dp))
-        Surface(color = CardBackground, shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, CardBorder)) { Column { content() } }
+        Surface(color = if (darkTheme) Color(0xFF171717) else Color.White, shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, if (darkTheme) Color(0xFF333333) else Color(0xFFE2DDE5))) { Column { content() } }
     }
 }
 
