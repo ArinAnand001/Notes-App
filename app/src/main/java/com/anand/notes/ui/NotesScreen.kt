@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.HelpOutline
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Image as ImageIcon
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockReset
@@ -464,7 +464,7 @@ private fun NotePhoto(uriText: String, modifier: Modifier = Modifier) {
         Image(bitmap!!.asImageBitmap(), "Attached photo", modifier, contentScale = ContentScale.Crop)
     } else {
         Box(modifier.background(CardBackground), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Image, "Photo attachment", tint = Accent)
+            Icon(Icons.Default.ImageIcon, "Photo attachment", tint = Accent)
         }
     }
 }
