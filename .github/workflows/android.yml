@@ -85,4 +85,5 @@ jobs:
           curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/version.json" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/json" \
+            -H "Cache-Control: no-cache, no-store, max-age=0" \
             -H "x-upsert: true" --data-binary "@version.json"
