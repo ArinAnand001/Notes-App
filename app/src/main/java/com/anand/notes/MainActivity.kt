@@ -39,6 +39,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val viewModel: NotesViewModel by viewModels()
     private var isLocked by mutableStateOf(false)
+    private var authReady by mutableStateOf(false)
+    private var showWelcome by mutableStateOf(false)
     private var isPickingMedia = false
     private var darkTheme by mutableStateOf(true)
     private var updateDownloadId: Long? = null
@@ -85,21 +87,44 @@ class MainActivity : ComponentActivity() {
         )
         isLocked = PinLockManager.hasPin(this)
         darkTheme = PinLockManager.isDarkTheme(this)
+        showWelcome = !GoogleAuthManager.currentUser(this).let { it != null } &&
+            !getSharedPreferences("my_notes_onboarding", MODE_PRIVATE).getBoolean("guest_mode", false)
         applyScreenshotSetting()
 
         lifecycleScope.launch {
             val restoredUser = GoogleAuthManager.restoreSession(this@MainActivity)
-            if (restoredUser != null) viewModel.setGoogleUser(restoredUser)
-            else viewModel.clearGoogleUser()
+            if (restoredUser != null) {
+                viewModel.setGoogleUser(restoredUser)
+                showWelcome = false
+            } else {
+                viewModel.clearGoogleUser()
+                showWelcome = !getSharedPreferences("my_notes_onboarding", MODE_PRIVATE)
+                    .getBoolean("guest_mode", false)
+            }
+            authReady = true
         }
 
         setContent {
             if (isLocked) {
-                PinLockScreen { enteredPin ->
-                    val verified = PinLockManager.verify(this@MainActivity, enteredPin)
-                    if (verified) isLocked = false
-                    verified
-                }
+                PinLockScreen(
+                    accountEmail = viewModel.googleUser.value?.email,
+                    onUnlock = { enteredPin ->
+                        val verified = PinLockManager.verify(this@MainActivity, enteredPin)
+                        if (verified) isLocked = false
+                        verified
+                    }
+                )
+            } else if (!authReady) {
+                WelcomeLoadingScreen()
+            } else if (showWelcome) {
+                VaultWelcomeScreen(
+                    onGoogleSignIn = ::signInWithGoogle,
+                    onContinueAsGuest = {
+                        getSharedPreferences("my_notes_onboarding", MODE_PRIVATE)
+                            .edit().putBoolean("guest_mode", true).apply()
+                        showWelcome = false
+                    }
+                )
             } else {
                 NotesScreen(
                     viewModel = viewModel,
@@ -213,6 +238,9 @@ class MainActivity : ComponentActivity() {
             try {
                 val user = GoogleAuthManager.signIn(this@MainActivity)
                 viewModel.setGoogleUser(user)
+                getSharedPreferences("my_notes_onboarding", MODE_PRIVATE)
+                    .edit().putBoolean("guest_mode", false).apply()
+                showWelcome = false
                 showMessage("Signed in as " + user.email)
             } catch (error: Exception) {
                 showMessage(error.localizedMessage ?: "Google sign-in failed.")
@@ -225,6 +253,8 @@ class MainActivity : ComponentActivity() {
             try {
                 GoogleAuthManager.signOut(this@MainActivity)
                 viewModel.clearGoogleUser()
+                getSharedPreferences("my_notes_onboarding", MODE_PRIVATE)
+                    .edit().putBoolean("guest_mode", true).apply()
                 showMessage("Signed out. Your notes remain on this device.")
             } catch (error: Exception) {
                 showMessage(error.localizedMessage ?: "Could not sign out.")
