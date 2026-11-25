@@ -732,13 +732,8 @@ private fun NoteEditorDialog(
                     Text(if (note == null) "New note" else "Edit note",
                         color = primaryText(darkTheme), fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { pinned = !pinned }) {
-                        Icon(Icons.Default.Bookmarks, contentDescription = "Pin note",
-                            tint = if (pinned) Gold else if (darkTheme) Color.White else Color(0xFF554B5A))
-                        Text(if (pinned) "Pinned" else "Pin", color = if (pinned) Gold else Accent)
-                    }
-                    TextButton(onClick = { onSave(title, content, category, photos, pinned) }) {
-                        Text("Save", color = Accent)
+                    TextButton(onClick = { onSave(title, content, category, photos, true) }) {
+                        Text("Pin", color = Accent)
                     }
                 }
                 OutlinedTextField(value = title, onValueChange = { title = it },
