@@ -1,4 +1,4 @@
-# Arin's Notes — architecture
+# My Notes — architecture
 
 ## Current baseline
 
