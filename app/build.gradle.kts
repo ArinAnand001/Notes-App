@@ -4,6 +4,20 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// GitHub Actions supplies these environment variables after decoding the private
+// keystore into the runner's temporary directory. No signing material is stored
+// in the repository.
+val stableKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val stableKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val stableKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val stableKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+val hasStableSigning = !stableKeystorePath.isNullOrBlank() &&
+    !stableKeystorePassword.isNullOrBlank() &&
+    !stableKeyAlias.isNullOrBlank() &&
+    !stableKeyPassword.isNullOrBlank() &&
+    file(stableKeystorePath).exists()
+
 android {
     namespace = "com.anand.notes"
     compileSdk = 36
@@ -14,6 +28,26 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs {
+        if (hasStableSigning) {
+            create("stable") {
+                storeFile = file(stableKeystorePath!!)
+                storePassword = stableKeystorePassword
+                keyAlias = stableKeyAlias
+                keyPassword = stableKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            // Until repository secrets are added, local/debug builds retain the
+            // standard Android debug certificate. GitHub Actions uses the stable
+            // certificate once the secrets are configured.
+            if (hasStableSigning) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
