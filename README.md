@@ -1,4 +1,4 @@
-# Arin's Notes
+# My Notes
 
 A native Android notes app with **offline-first local storage** and **Google Drive app-data backup**. Supabase and Firebase are not used.
 
@@ -41,7 +41,7 @@ The app does not request broad access to the user's normal Drive files.
 
 ## Build an APK
 
-The GitHub Actions workflow runs on pushes to \`main\` and can also be started manually from the Actions tab. After a successful run, download the **ArinsNotes-debug-apk** artifact from that workflow run.
+The GitHub Actions workflow runs on pushes to \`main\` and can also be started manually from the Actions tab. After a successful run, download the **MyNotes-debug-apk** artifact from that workflow run.
 
 For a local build:
 
