@@ -291,7 +291,7 @@ fun NotesScreen(
                     Text(starredLabel(visibleNotes.size), color = Muted,
                         style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(10.dp))
-                    NotesGrid(visibleNotes, { editingNote = it; pendingPhotos = decodePhotoUris(it.imageUris); editorOpen = true },
+                    NotesGrid(visibleNotes, darkTheme, { editingNote = it; pendingPhotos = decodePhotoUris(it.imageUris); editorOpen = true },
                         viewModel, Modifier.weight(1f))
                 }
                 MainTab.CATEGORIES -> Column(
