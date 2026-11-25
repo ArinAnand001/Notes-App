@@ -70,16 +70,16 @@ jobs:
             exit 0
           fi
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.2.apk" \
+          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.3.apk" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/vnd.android.package-archive" \
             -H "x-upsert: true" --data-binary "@$APK"
           cat > version.json <<'EOF'
           {
-            "versionCode": 3,
-            "versionName": "1.0.2",
-            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.2.apk",
-            "releaseNotes": "Google Drive backup now includes attached photos and restores them during merge."
+            "versionCode": 4,
+            "versionName": "1.0.3",
+            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.3.apk",
+            "releaseNotes": "Refreshes the app theme with category-colored notes and a redesigned home screen."
           }
           EOF
           curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/version.json" \
