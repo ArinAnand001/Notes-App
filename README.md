@@ -77,3 +77,6 @@ docs/
 - Never commit OAuth client secrets, access tokens, refresh tokens, keystores or passwords.
 - Local note content stays in the Room database unless the user explicitly starts a Drive backup.
 - Signing and production release configuration will be added separately from the debug APK workflow.
+
+
+> Build validation: see the latest run under GitHub Actions.
