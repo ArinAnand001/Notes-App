@@ -1,33 +1,38 @@
 # Development roadmap
 
 ## Phase 0 — Repository reset
-- [x] Preserve the previous implementation on a backup branch.
-- [x] Remove the old Supabase implementation from the main branch.
-- [x] Document the new Google Drive direction.
-- [ ] Add the fresh Android/Gradle project.
+- [x] Preserve the previous Supabase implementation on a backup branch.
+- [x] Remove Supabase from the main branch.
+- [x] Document Google Drive app-data storage.
 
-## Phase 1 — Local notes
-- [ ] Create and build the Kotlin Android project.
-- [ ] Add Room database and migrations.
-- [ ] Implement create, read, update and delete.
-- [ ] Add autosave and local search.
-- [ ] Verify all note operations work in airplane mode.
+## Phase 1 — Working Android foundation
+- [x] Add Kotlin + Jetpack Compose project.
+- [x] Add Room local database.
+- [x] Implement create, edit, search and soft delete for notes.
+- [x] Add GitHub Actions debug APK workflow.
+- [ ] Verify the first Actions build and install on a physical Android device.
 
 ## Phase 2 — Google account and Drive
-- [ ] Configure Google identity sign-in.
-- [ ] Request Drive app-data authorization separately.
-- [ ] Verify appDataFolder file creation, update, list and delete.
-- [ ] Store tokens securely and implement revocation/sign-out behaviour.
+- [x] Add Google account sign-in using Credential Manager.
+- [x] Request Drive app-data authorization separately.
+- [x] Implement initial Drive backup and merge.
+- [ ] Configure Google Cloud OAuth clients and enable Drive API.
+- [ ] Test first backup, restore/merge and access revocation.
 
-## Phase 3 — Synchronisation
-- [ ] Define a versioned backup format.
-- [ ] Implement upload/download and retry handling.
-- [ ] Add tombstones and conflict preservation.
-- [ ] Test on two Android devices using the same Google account.
-- [ ] Test account switching, offline edits and interrupted uploads.
+## Phase 3 — Reliable synchronisation
+- [ ] Add per-note versions and a conflict-copy strategy.
+- [ ] Add background scheduling and network retry/backoff.
+- [ ] Add resumable uploads and integrity checks.
+- [ ] Test offline edits and concurrent edits on two Android devices.
 
-## Phase 4 — Release
-- [ ] Add automated debug/release builds.
-- [ ] Configure protected signing secrets.
-- [ ] Test upgrade installation and data retention.
-- [ ] Produce and verify the APK.
+## Phase 4 — Notes product features
+- [ ] Rich text editor and formatting.
+- [ ] Folders, labels, pinning and archive.
+- [ ] Attachments and images.
+- [ ] Reminders and notifications.
+- [ ] Export, import and encrypted local backup.
+
+## Phase 5 — Release
+- [ ] Configure protected release signing.
+- [ ] Test updates and data retention.
+- [ ] Produce a signed release APK.

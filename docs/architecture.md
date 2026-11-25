@@ -1,53 +1,42 @@
-# Initial architecture
+# Arin's Notes — architecture
 
-Status: **proposed baseline**. Validate the Google authorization flow and Drive storage behaviour before implementing cloud sync.
+## Current baseline
 
-## 1. Local-first application
+- Android UI: Jetpack Compose.
+- Local persistence: Room / SQLite.
+- Google identity: Credential Manager.
+- Google API authorization: Google Identity Services AuthorizationClient.
+- Cloud storage: Drive API v3 appDataFolder using the narrow \`drive.appdata\` scope.
+- Network: HTTPS requests to Drive API.
+- Build: Gradle + GitHub Actions.
 
-The Room database is the source of truth while the app is running. Creating, editing, moving, pinning or deleting a note must work offline and persist locally without waiting for Drive.
+## Authentication and authorization are separate
 
-A note should have a stable ID generated on the device, content, metadata, created/updated timestamps and sync state. Deletion should use a tombstone until the deletion has been synchronised to other devices.
+Credential Manager signs the user in and returns identity information. Drive permission is requested separately, only when the user initiates a backup. A Google ID token itself does not grant Drive access.
 
-## 2. Google identity and Drive access
+The Drive OAuth access token is short-lived and used only for the current backup operation. The app does not persist access or refresh tokens.
 
-Google sign-in identifies the account. Drive access is a separate authorization step; do not assume that an ID token automatically grants Drive API access.
+## Local notes
 
-For private app-owned sync data, evaluate the Drive `appDataFolder` space and the narrow `drive.appdata` scope. This is hidden application data, not a normal folder users browse in My Drive. Explain that distinction in the app before asking for permission.
+Room is the local source of truth. Notes are stored on the device before a backup is attempted. A deleted note is represented as a tombstone (\`isDeleted\`) so a later backup can propagate the deletion to another device.
 
-Do not request broad Drive access unless a product feature genuinely requires users to browse or select ordinary Drive files.
+## Backup file
 
-## 3. Sync engine
+The first implementation stores a JSON snapshot named \`arins_notes_backup.json\` in Drive's \`appDataFolder\`. This space is hidden from the regular Drive file browser and is only accessible to this app.
 
-The sync engine should:
+The snapshot includes a schema version and note IDs, text, timestamps and deletion state. On a manual backup, the app downloads the previous snapshot, merges records by note ID and latest edit timestamp, then uploads the result.
 
-- Track local changes and pending uploads.
-- Retry transient network failures with backoff.
-- Store the last successful sync cursor/state.
-- Apply remote changes idempotently.
-- Retain tombstones until other devices can observe deletions.
-- Detect concurrent edits and preserve both versions rather than silently losing content.
-- Expose sync state and actionable errors to the user.
+## Known limitations before production sync
 
-The exact Drive file format, indexing strategy and conflict-resolution protocol must be decided and tested before the sync implementation is considered complete.
+1. Backup is manually triggered; background scheduling is not implemented.
+2. Last-write-wins by timestamp is a simple merge policy. A concurrent edit race can still overwrite one device's snapshot. Add per-note versions, a durable change log and conflict copies before relying on simultaneous multi-device editing.
+3. Add retry/backoff, resumable upload, checksum validation and recovery for interrupted requests.
+4. Add backup format migrations and tests for malformed/older snapshots.
+5. Define account-switch and sign-out handling for pending offline changes.
 
-## 4. Background work
+## Security
 
-Use WorkManager for deferrable backup/sync jobs. Also sync when the app returns to the foreground and when connectivity becomes available. Do not promise an exact background sync interval; Android controls job scheduling.
-
-## 5. Security
-
-- Keep tokens in secure platform-backed storage.
-- Never embed a web OAuth client secret in the Android APK.
-- Request only the minimum Google scopes.
-- Keep signing keys and credentials out of Git.
-- Provide sign-out and account-switch behaviour, and define what happens to local notes when an account is removed.
-
-## 6. Initial implementation order
-
-1. Native Android shell and build.
-2. Room entities, DAO, database and repository.
-3. Notes list and editor with local autosave.
-4. Google sign-in and Drive authorization.
-5. Drive file operations in isolation.
-6. Sync metadata, conflict handling and background retries.
-7. Multi-device testing before adding advanced features.
+- No backend client secret is embedded in the APK.
+- Drive access is limited to \`drive.appdata\`.
+- The app requests the Drive scope only when the user selects backup.
+- Keep signing keys and OAuth secrets out of Git.

@@ -1,43 +1,79 @@
 # Arin's Notes
 
-A fresh Android notes application built around **offline-first local storage** and **Google Drive sync**.
+A native Android notes app with **offline-first local storage** and **Google Drive app-data backup**. Supabase and Firebase are not used.
 
-> This repository is the clean starting point for the new implementation. The previous Supabase-based implementation is preserved on the backup branch and is not part of `main`.
+## Included in this first build
 
-## Planned foundation
+- Kotlin + Jetpack Compose Android app.
+- Room database for notes stored locally on the device.
+- Create, edit, search and move notes to trash.
+- Google account sign-in using Android Credential Manager.
+- Separate Google Drive authorization using Google Identity Services.
+- Manual backup and merge to the app's private Drive \`appDataFolder\`.
+- GitHub Actions workflow that builds a debug APK.
 
-- **Platform:** Native Android application
-- **Language and UI:** Kotlin + Jetpack Compose
-- **Local storage:** Room database
-- **Cloud sync:** Google Drive app data storage, using the signed-in Google account
-- **Background work:** WorkManager
-- **Authentication and authorization:** Google identity sign-in, followed by explicit Drive authorization
-- **Builds:** Gradle and GitHub Actions
+## Important Drive behaviour
 
-There will be no Supabase or Firebase dependency.
+The app uses Google's \`drive.appdata\` scope. The backup is stored in a hidden app-specific Drive area; it does **not** appear in the normal Drive file list. The area is accessible only to this app.
 
-## Product principles
+The first backup creates \`arins_notes_backup.json\`. Later backups download the stored snapshot, merge records by note ID and last-edit timestamp, then upload the merged snapshot. This is an initial manual backup/merge implementation, not yet a continuously running or conflict-proof sync engine. Simultaneous edits on multiple devices need more testing and a stronger conflict protocol before being relied on.
 
-1. Notes must remain usable without an internet connection.
-2. Every edit is saved locally before cloud synchronisation is attempted.
-3. Cloud sync must be recoverable and must not silently overwrite conflicting edits.
-4. Google authentication and Google Drive permissions are separate concerns and will be handled explicitly.
-5. Credentials, signing keys and local configuration must never be committed to this repository.
+## Open in Android Studio
 
-## Development sequence
+1. Clone this repository and open its root folder.
+2. Let Android Studio sync Gradle.
+3. Run \`./gradlew signingReport\` to get the debug signing SHA-1.
+4. In Google Cloud Console, create an **Android OAuth client** for package \`com.anand.notes\` using that debug SHA-1.
+5. Create or use a **Web application OAuth client ID** in the same Google Cloud project.
+6. Enable the **Google Drive API** for that Cloud project.
+7. Replace \`YOUR_WEB_CLIENT_ID.apps.googleusercontent.com\` in \`app/src/main/res/values/strings.xml\` with the Web client ID. This is a client ID, not a client secret.
+8. Install the app on a device with Google Play services.
 
-1. Establish the Android project and confirm a reproducible debug build.
-2. Add local Room storage and basic note create/edit/delete flows.
-3. Add Google account sign-in and request the minimum Drive permission needed.
-4. Implement Drive backup and multi-device sync, including retry and conflict handling.
-5. Add search, folders, reminders, attachments and other features incrementally.
-6. Configure a protected release build and APK distribution.
+No OAuth client secret, access token or refresh token belongs in this Android repository. Keep the Web client ID as a non-secret configuration value.
 
-See [the architecture notes](docs/architecture.md) for the initial design constraints.
+## Google Drive permission
 
-## Repository safety
+The app asks for Drive access only when the user taps **Back up and merge**. It requests:
 
-- Keep this repository private during development.
+\`https://www.googleapis.com/auth/drive.appdata\`
+
+The app does not request broad access to the user's normal Drive files.
+
+## Build an APK
+
+The GitHub Actions workflow runs on pushes to \`main\` and can also be started manually from the Actions tab. After a successful run, download the **ArinsNotes-debug-apk** artifact from that workflow run.
+
+For a local build:
+
+\`\`\`bash
+./gradlew assembleDebug
+\`\`\`
+
+APK output:
+
+\`app/build/outputs/apk/debug/app-debug.apk\`
+
+## Project structure
+
+\`\`\`
+app/src/main/
+  java/com/anand/notes/
+    auth/       Google account identity
+    data/       Room database and notes repository
+    drive/      Google Drive app-data backup client
+    ui/         Compose screen and ViewModel
+    MainActivity.kt
+  res/          app name, theme and OAuth client ID placeholder
+docs/
+  architecture.md
+  roadmap.md
+.github/workflows/
+  android.yml
+\`\`\`
+
+## Privacy and repository safety
+
+- Keep this repository private while developing.
 - Never commit OAuth client secrets, access tokens, refresh tokens, keystores or passwords.
-- Android client identifiers are not secrets, but should still be added only when required.
-- Use GitHub Actions secrets for signing material.
+- Local note content stays in the Room database unless the user explicitly starts a Drive backup.
+- Signing and production release configuration will be added separately from the debug APK workflow.

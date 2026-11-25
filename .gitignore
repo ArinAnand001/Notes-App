@@ -1,18 +1,16 @@
-# Android / Gradle
+# Gradle / Android
 .gradle/
 build/
 **/build/
 local.properties
-*.iml
 .idea/
+*.iml
 .DS_Store
-
-# Android Studio / IntelliJ
 captures/
 .externalNativeBuild/
 .cxx/
 
-# Signing material and credentials
+# Credentials and signing material
 *.jks
 *.keystore
 keystore.properties
@@ -23,6 +21,5 @@ google-services.json
 .env
 .env.*
 
-# Local test and editor files
+# Local logs
 *.log
-/tmp/
