@@ -37,11 +37,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode stable Android signing key
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/my-notes-upload.jks"
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/my-notes-upload.jks"
           chmod 600 "$RUNNER_TEMP/my-notes-upload.jks"
 
       - name: Build debug APK
