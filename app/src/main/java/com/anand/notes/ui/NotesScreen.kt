@@ -95,7 +95,7 @@ fun NotesScreen(
                 TopAppBar(
                     title = {
                         Column {
-                            Text("Arin's Notes", fontWeight = FontWeight.Bold)
+                            Text("My Notes", fontWeight = FontWeight.Bold)
                             Text(
                                 user?.email ?: "Private notes · stored on this device",
                                 style = MaterialTheme.typography.labelSmall,
