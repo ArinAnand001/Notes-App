@@ -80,3 +80,6 @@ docs/
 
 
 > Build validation: see the latest run under GitHub Actions.
+
+
+The CI job installs Android SDK Platform 36 and Build Tools 36.0.0 before building.
