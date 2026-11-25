@@ -475,9 +475,9 @@ fun NotesScreen(
                             }
                             gridItems(otherNotes, key = { it.id }) { note ->
                                 NoteCard(note, darkTheme, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
-                                    { viewModel.moveToTrash(note) },
+                                    { deleteTarget = note; trashMode = false },
                                     { viewModel.setStarred(note, !note.isStarred) },
-                                    { viewModel.setPinned(note, !note.isPinned) })
+                                    { viewModel.setPinned(note, !note.isPinned) }, { viewModel.archiveNote(note) })
                             }
                         }
                     }
