@@ -28,6 +28,8 @@ import com.anand.notes.security.PinLockManager
 import com.anand.notes.ui.NotesScreen
 import com.anand.notes.ui.NotesViewModel
 import com.anand.notes.ui.PinLockScreen
+import com.anand.notes.ui.VaultWelcomeScreen
+import com.anand.notes.ui.WelcomeLoadingScreen
 import com.anand.notes.update.AppUpdateManager
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
