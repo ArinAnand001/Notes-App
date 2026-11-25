@@ -58,11 +58,13 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -71,10 +73,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -98,12 +102,46 @@ import org.json.JSONArray
 import java.text.DateFormat
 import java.util.Date
 
-private val AppBackground = Color(0xFF150D19)
-private val CardBackground = Color(0xFF24142B)
-private val CardBorder = Color(0xFF3C2647)
-private val Accent = Color(0xFFB58BE8)
-private val Gold = Color(0xFFC8A66A)
-private val Muted = Color(0xFFB8A9BE)
+private val AppBackground = Color(0xFF10131C)
+private val CardBackground = Color(0xFF202638)
+private val CardBorder = Color(0xFF30394E)
+private val Accent = Color(0xFFA99BFF)
+private val Gold = Color(0xFF74D9C5)
+private val Muted = Color(0xFFA6AEC2)
+
+private fun screenBackground(dark: Boolean) =
+    if (dark) AppBackground else Color(0xFFF3F5FB)
+
+private fun cardBackground(dark: Boolean) =
+    if (dark) Color(0xFF1A2030) else Color.White
+
+private fun borderColor(dark: Boolean) =
+    if (dark) CardBorder else Color(0xFFE3E7F0)
+
+private fun primaryText(dark: Boolean) =
+    if (dark) Color(0xFFF5F6FC) else Color(0xFF202337)
+
+private fun secondaryText(dark: Boolean) =
+    if (dark) Muted else Color(0xFF72798E)
+
+private fun accentColor(dark: Boolean) =
+    if (dark) Accent else Color(0xFF6657D8)
+
+private fun categoryTint(category: String, dark: Boolean): Color = when (category) {
+    "Personal" -> if (dark) Color(0xFF302532) else Color(0xFFFFEFF2)
+    "Work" -> if (dark) Color(0xFF202D43) else Color(0xFFEDF2FF)
+    "Ideas" -> if (dark) Color(0xFF373024) else Color(0xFFFFF5DE)
+    "Important" -> if (dark) Color(0xFF38262F) else Color(0xFFFFEDEF)
+    else -> if (dark) Color(0xFF202B37) else Color(0xFFEAF5F3)
+}
+
+private fun categoryAccent(category: String): Color = when (category) {
+    "Personal" -> Color(0xFFE59AB0)
+    "Work" -> Color(0xFF82A9FF)
+    "Ideas" -> Color(0xFFE5B45C)
+    "Important" -> Color(0xFFF18B9B)
+    else -> Color(0xFF62CBB7)
+}
 private val NoteCategories = listOf("General", "Personal", "Work", "Ideas", "Important")
 private enum class MainTab { CATEGORIES, SEARCH, STARRED, SETTINGS }
 
@@ -164,17 +202,27 @@ fun NotesScreen(
 
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme.copy(
-            primary = Accent, onPrimary = Color(0xFF1D1024), secondary = Gold,
-            background = if (darkTheme) Color.Black else Color(0xFFF7F5F9),
-            surface = if (darkTheme) Color(0xFF171717) else Color.White,
-            onSurface = if (darkTheme) Color.White else Color(0xFF211B24),
-            onBackground = if (darkTheme) Color.White else Color(0xFF211B24)
+            primary = accentColor(darkTheme),
+            onPrimary = if (darkTheme) Color(0xFF171526) else Color.White,
+            secondary = if (darkTheme) Gold else Color(0xFF168F83),
+            background = screenBackground(darkTheme),
+            surface = cardBackground(darkTheme),
+            surfaceVariant = if (darkTheme) Color(0xFF252C3D) else Color(0xFFEAEDF5),
+            onSurface = primaryText(darkTheme),
+            onSurfaceVariant = secondaryText(darkTheme),
+            onBackground = primaryText(darkTheme)
         )
     ) {
         Scaffold(
-            containerColor = if (darkTheme) Color.Black else Color(0xFFF7F5F9),
+            containerColor = screenBackground(darkTheme),
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = screenBackground(darkTheme),
+                        titleContentColor = primaryText(darkTheme),
+                        navigationIconContentColor = primaryText(darkTheme),
+                        actionIconContentColor = accentColor(darkTheme)
+                    ),
                     title = {
                         Column {
                             Text(
@@ -186,7 +234,8 @@ fun NotesScreen(
                                 }, fontWeight = FontWeight.SemiBold
                             )
                             if (selectedTab == MainTab.CATEGORIES) {
-                                Text("Your thoughts, neatly organized", color = Muted,
+                                Text("A calm place for everything on your mind",
+                                    color = secondaryText(darkTheme),
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -200,11 +249,12 @@ fun NotesScreen(
                     },
                     actions = {
                         if (selectedTab != MainTab.SETTINGS) {
-                            Surface(shape = CircleShape, color = CardBackground,
+                            Surface(shape = CircleShape,
+                                color = if (darkTheme) Color(0xFF2A2947) else Color(0xFFE9E7FF),
                                 modifier = Modifier.padding(end = 14.dp)) {
                                 Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
                                     Text(user?.displayName?.firstOrNull()?.uppercase() ?: "M",
-                                        color = Gold, fontWeight = FontWeight.Bold)
+                                        color = accentColor(darkTheme), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -212,17 +262,35 @@ fun NotesScreen(
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF211328), contentColor = Color(0xFFF4ECF8)) {
+                NavigationBar(
+                    containerColor = cardBackground(darkTheme),
+                    contentColor = primaryText(darkTheme),
+                    tonalElevation = 8.dp
+                ) {
                     NavigationBarItem(
                         selected = selectedTab == MainTab.CATEGORIES,
                         onClick = { selectedTab = MainTab.CATEGORIES },
                         icon = { Icon(Icons.Default.Category, contentDescription = "Categories") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = accentColor(darkTheme),
+                            selectedTextColor = accentColor(darkTheme),
+                            indicatorColor = if (darkTheme) Color(0xFF343052) else Color(0xFFEAE7FF),
+                            unselectedIconColor = secondaryText(darkTheme),
+                            unselectedTextColor = secondaryText(darkTheme)
+                        ),
                         label = { Text("Category") }
                     )
                     NavigationBarItem(
                         selected = selectedTab == MainTab.SEARCH,
                         onClick = { selectedTab = MainTab.SEARCH },
                         icon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = accentColor(darkTheme),
+                            selectedTextColor = accentColor(darkTheme),
+                            indicatorColor = if (darkTheme) Color(0xFF343052) else Color(0xFFEAE7FF),
+                            unselectedIconColor = secondaryText(darkTheme),
+                            unselectedTextColor = secondaryText(darkTheme)
+                        ),
                         label = { Text("Search") }
                     )
                     NavigationBarItem(
@@ -233,25 +301,48 @@ fun NotesScreen(
                             editorOpen = true
                         },
                         icon = {
-                            Surface(shape = CircleShape, color = Accent, modifier = Modifier.size(48.dp)) {
+                            Surface(shape = RoundedCornerShape(18.dp), color = accentColor(darkTheme),
+                                modifier = Modifier.size(52.dp)) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(Icons.Default.Add, contentDescription = "Add note",
-                                        tint = Color(0xFF211328), modifier = Modifier.size(30.dp))
+                                        tint = if (darkTheme) Color(0xFF171526) else Color.White,
+                                        modifier = Modifier.size(30.dp))
                                 }
                             }
                         },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = accentColor(darkTheme),
+                            selectedTextColor = accentColor(darkTheme),
+                            indicatorColor = if (darkTheme) Color(0xFF343052) else Color(0xFFEAE7FF),
+                            unselectedIconColor = secondaryText(darkTheme),
+                            unselectedTextColor = secondaryText(darkTheme)
+                        ),
                         label = { Text("Add") }
                     )
                     NavigationBarItem(
                         selected = selectedTab == MainTab.STARRED,
                         onClick = { selectedTab = MainTab.STARRED },
                         icon = { Icon(Icons.Default.Star, contentDescription = "Starred") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = accentColor(darkTheme),
+                            selectedTextColor = accentColor(darkTheme),
+                            indicatorColor = if (darkTheme) Color(0xFF343052) else Color(0xFFEAE7FF),
+                            unselectedIconColor = secondaryText(darkTheme),
+                            unselectedTextColor = secondaryText(darkTheme)
+                        ),
                         label = { Text("Star") }
                     )
                     NavigationBarItem(
                         selected = selectedTab == MainTab.SETTINGS,
                         onClick = { selectedTab = MainTab.SETTINGS },
                         icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = accentColor(darkTheme),
+                            selectedTextColor = accentColor(darkTheme),
+                            indicatorColor = if (darkTheme) Color(0xFF343052) else Color(0xFFEAE7FF),
+                            unselectedIconColor = secondaryText(darkTheme),
+                            unselectedTextColor = secondaryText(darkTheme)
+                        ),
                         label = { Text("Settings") }
                     )
                 }
@@ -278,7 +369,20 @@ fun NotesScreen(
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         placeholder = { Text("Search your notes") },
-                        shape = RoundedCornerShape(24.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedTextColor = primaryText(darkTheme),
+                            unfocusedTextColor = primaryText(darkTheme),
+                            focusedContainerColor = cardBackground(darkTheme),
+                            unfocusedContainerColor = cardBackground(darkTheme),
+                            focusedIndicatorColor = accentColor(darkTheme),
+                            unfocusedIndicatorColor = borderColor(darkTheme),
+                            focusedLeadingIconColor = accentColor(darkTheme),
+                            unfocusedLeadingIconColor = secondaryText(darkTheme),
+                            focusedPlaceholderColor = secondaryText(darkTheme),
+                            unfocusedPlaceholderColor = secondaryText(darkTheme),
+                            cursorColor = accentColor(darkTheme)
+                        )
                     )
                     Spacer(Modifier.height(12.dp))
                     NotesGrid(visibleNotes, darkTheme, { editingNote = it; pendingPhotos = decodePhotoUris(it.imageUris); editorOpen = true },
@@ -298,13 +402,25 @@ fun NotesScreen(
                     Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp)
                 ) {
                     Spacer(Modifier.height(8.dp))
+                    NotesHero(
+                        noteCount = notes.count { !it.isDeleted },
+                        photoCount = notes.sumOf { decodePhotoUris(it.imageUris).size },
+                        darkTheme = darkTheme
+                    )
+                    Spacer(Modifier.height(14.dp))
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf("All") + NoteCategories).forEach { category ->
                             FilterChip(
                                 selected = selectedCategory == category,
                                 onClick = { selectedCategory = category },
-                                label = { Text(category) }
+                                label = { Text(category) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = if (darkTheme) Color(0xFF343052) else Color(0xFFEAE7FF),
+                                    selectedLabelColor = accentColor(darkTheme),
+                                    containerColor = cardBackground(darkTheme),
+                                    labelColor = secondaryText(darkTheme)
+                                )
                             )
                         }
                     }
@@ -362,9 +478,45 @@ fun NotesScreen(
 private fun starredLabel(count: Int) = count.toString() + " starred notes"
 
 @Composable
+private fun NotesHero(noteCount: Int, photoCount: Int, darkTheme: Boolean) {
+    val gradient = Brush.linearGradient(
+        if (darkTheme) listOf(Color(0xFF49417E), Color(0xFF176B70))
+        else listOf(Color(0xFF6859D6), Color(0xFF2EAA9B))
+    )
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(gradient)
+        .padding(horizontal = 19.dp, vertical = 18.dp)) {
+        Column {
+            Text("YOUR PERSONAL WORKSPACE", color = Color.White.copy(alpha = 0.76f),
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.35.sp)
+            Spacer(Modifier.height(7.dp))
+            Text("Keep ideas moving.", color = Color.White,
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("Thoughts, plans and moments — all in one place.",
+                color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(15.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(color = Color.White.copy(alpha = 0.17f), shape = CircleShape) {
+                    Text("$noteCount notes", Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        color = Color.White, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold)
+                }
+                Surface(color = Color.White.copy(alpha = 0.17f), shape = CircleShape) {
+                    Text("$photoCount photos", Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        color = Color.White, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SectionLabel(label: String) {
-    Text(label, Modifier.padding(top = 9.dp, bottom = 2.dp, start = 2.dp),
-        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    Text(label, Modifier.padding(top = 11.dp, bottom = 3.dp, start = 2.dp),
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -403,44 +555,82 @@ private fun EmptyNotes(modifier: Modifier = Modifier) {
 
 @Composable
 private fun NoteCard(
-    note: NoteEntity, darkTheme: Boolean, onOpen: () -> Unit, onDelete: () -> Unit, onStar: () -> Unit, onPin: () -> Unit
+    note: NoteEntity,
+    darkTheme: Boolean,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    onStar: () -> Unit,
+    onPin: () -> Unit
 ) {
+    val noteTint = categoryTint(note.category, darkTheme)
+    val categoryColor = categoryAccent(note.category)
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = if (darkTheme) Color(0xFF171717) else Color.White),
-        shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, CardBorder)
+        colors = CardDefaults.cardColors(containerColor = noteTint),
+        shape = RoundedCornerShape(21.dp),
+        border = BorderStroke(1.dp, if (darkTheme) Color.White.copy(alpha = 0.07f) else Color(0xFFE7EAF2)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (darkTheme) 1.dp else 2.dp)
     ) {
-        Column(Modifier.padding(10.dp)) {
+        Column(Modifier.padding(12.dp)) {
             val photos = decodePhotoUris(note.imageUris)
-            if (photos.isNotEmpty()) {
-                NotePhoto(photos.first(), Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(10.dp)))
-                Spacer(Modifier.height(7.dp))
-                if (photos.size > 1) Text("+" + (photos.size - 1) + " more photos",
-                    color = Muted, style = MaterialTheme.typography.labelSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = categoryColor.copy(alpha = if (darkTheme) 0.20f else 0.15f),
+                    shape = RoundedCornerShape(50)) {
+                    Text(note.category.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        color = if (darkTheme) categoryColor else categoryColor.copy(
+                            red = (categoryColor.red * 0.78f).coerceIn(0f, 1f),
+                            green = (categoryColor.green * 0.78f).coerceIn(0f, 1f),
+                            blue = (categoryColor.blue * 0.78f).coerceIn(0f, 1f)),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold, letterSpacing = 0.45.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                if (note.isPinned) Icon(Icons.Default.Bookmarks, "Pinned", tint = categoryColor,
+                    modifier = Modifier.size(17.dp))
+                if (note.isStarred) {
+                    Spacer(Modifier.width(5.dp))
+                    Icon(Icons.Default.Star, "Starred", tint = Color(0xFFE7B957),
+                        modifier = Modifier.size(17.dp))
+                }
             }
-            Text(note.title.ifBlank { "Untitled note" }, color = if (darkTheme) Color.White else Color(0xFF211B24), fontWeight = FontWeight.SemiBold,
+            if (photos.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                NotePhoto(photos.first(), Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)))
+                if (photos.size > 1) {
+                    Spacer(Modifier.height(5.dp))
+                    Text("+" + (photos.size - 1) + " more photos", color = secondaryText(darkTheme),
+                        style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Spacer(Modifier.height(11.dp))
+            Text(note.title.ifBlank { "Untitled note" }, color = primaryText(darkTheme),
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note.content.isNotBlank()) {
-                Spacer(Modifier.height(5.dp))
-                Text(note.content, color = if (darkTheme) Color(0xFFCCCCCC) else Color(0xFF625B66), maxLines = 5, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(6.dp))
+                Text(note.content,
+                    color = if (darkTheme) Color(0xFFD0D5E2) else Color(0xFF596176),
+                    maxLines = 5, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, lineHeight = 19.sp)
             }
-            Spacer(Modifier.height(9.dp))
-            Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)),
-                color = if (darkTheme) Color(0xFFAAAAAA) else Color(0xFF77717B), style = MaterialTheme.typography.labelSmall)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(11.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)),
+                    color = secondaryText(darkTheme), style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.weight(1f))
                 IconButton(onClick = onPin, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Default.Bookmarks, "Pin note", tint = if (note.isPinned) Gold else Muted,
-                        modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Bookmarks, "Pin note",
+                        tint = if (note.isPinned) categoryColor else secondaryText(darkTheme),
+                        modifier = Modifier.size(17.dp))
                 }
                 IconButton(onClick = onStar, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Default.Star, "Star note", tint = if (note.isStarred) Gold else Muted,
-                        modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Star, "Star note",
+                        tint = if (note.isStarred) Color(0xFFE7B957) else secondaryText(darkTheme),
+                        modifier = Modifier.size(17.dp))
                 }
                 IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Default.DeleteOutline, "Move to trash", tint = Muted,
-                        modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.DeleteOutline, "Move to trash",
+                        tint = secondaryText(darkTheme), modifier = Modifier.size(17.dp))
                 }
             }
         }
@@ -494,15 +684,15 @@ private fun NoteEditorDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.90f),
-            shape = RoundedCornerShape(24.dp), color = if (darkTheme) Color(0xFF101010) else Color(0xFFFFFFFF),
-            border = BorderStroke(1.dp, CardBorder)
+            shape = RoundedCornerShape(28.dp), color = cardBackground(darkTheme),
+            border = BorderStroke(1.dp, borderColor(darkTheme))
         ) {
             Column(Modifier.fillMaxSize().padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
                     Text(if (note == null) "New note" else "Edit note",
-                        color = if (darkTheme) Color.White else Color(0xFF211B24),
-                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        color = primaryText(darkTheme), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = { pinned = !pinned }) {
                         Icon(Icons.Default.Bookmarks, contentDescription = "Pin note",
                             tint = if (pinned) Gold else if (darkTheme) Color.White else Color(0xFF554B5A))
@@ -516,19 +706,24 @@ private fun NoteEditorDialog(
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (darkTheme) Color.White else Color(0xFF211B24)),
                     colors = TextFieldDefaults.colors(
-                        focusedTextColor = if (darkTheme) Color.White else Color(0xFF211B24),
-                        unfocusedTextColor = if (darkTheme) Color.White else Color(0xFF211B24),
-                        focusedContainerColor = if (darkTheme) Color(0xFF080808) else Color(0xFFF8F6FA),
-                        unfocusedContainerColor = if (darkTheme) Color(0xFF080808) else Color(0xFFF8F6FA),
-                        focusedPlaceholderColor = if (darkTheme) Color(0xFFBDBDBD) else Color(0xFF77717B),
-                        unfocusedPlaceholderColor = if (darkTheme) Color(0xFFBDBDBD) else Color(0xFF77717B),
-                        cursorColor = Accent
+                        focusedTextColor = primaryText(darkTheme),
+                        unfocusedTextColor = primaryText(darkTheme),
+                        focusedContainerColor = if (darkTheme) Color(0xFF121725) else Color(0xFFF7F8FC),
+                        unfocusedContainerColor = if (darkTheme) Color(0xFF121725) else Color(0xFFF7F8FC),
+                        focusedIndicatorColor = accentColor(darkTheme),
+                        unfocusedIndicatorColor = borderColor(darkTheme),
+                        focusedPlaceholderColor = secondaryText(darkTheme),
+                        unfocusedPlaceholderColor = secondaryText(darkTheme),
+                        cursorColor = accentColor(darkTheme)
                     ), placeholder = { Text("Title") })
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Category", color = if (darkTheme) Color(0xFFCCCCCC) else Color(0xFF625B66), style = MaterialTheme.typography.labelMedium)
+                    Text("CATEGORY", color = secondaryText(darkTheme),
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     Box {
-                        TextButton(onClick = { categoryMenu = true }) { Text(category, color = Accent) }
+                        TextButton(onClick = { categoryMenu = true }) {
+                            Text(category, color = accentColor(darkTheme), fontWeight = FontWeight.SemiBold)
+                        }
                         DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
                             NoteCategories.forEach { item ->
                                 DropdownMenuItem(text = { Text(item) }, onClick = {
@@ -539,7 +734,8 @@ private fun NoteEditorDialog(
                     }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onPickPhotos, enabled = photos.size < 10) {
-                        Icon(Icons.Default.ImageIcon, null); Text(" Add photos")
+                        Icon(Icons.Default.ImageIcon, null, tint = accentColor(darkTheme))
+                        Text(" Add photos", color = accentColor(darkTheme))
                     }
                 }
                 if (photos.isNotEmpty()) {
@@ -567,13 +763,15 @@ private fun NoteEditorDialog(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (darkTheme) Color.White else Color(0xFF211B24)),
                     colors = TextFieldDefaults.colors(
-                        focusedTextColor = if (darkTheme) Color.White else Color(0xFF211B24),
-                        unfocusedTextColor = if (darkTheme) Color.White else Color(0xFF211B24),
-                        focusedContainerColor = if (darkTheme) Color(0xFF080808) else Color(0xFFF8F6FA),
-                        unfocusedContainerColor = if (darkTheme) Color(0xFF080808) else Color(0xFFF8F6FA),
-                        focusedPlaceholderColor = if (darkTheme) Color(0xFFBDBDBD) else Color(0xFF77717B),
-                        unfocusedPlaceholderColor = if (darkTheme) Color(0xFFBDBDBD) else Color(0xFF77717B),
-                        cursorColor = Accent
+                        focusedTextColor = primaryText(darkTheme),
+                        unfocusedTextColor = primaryText(darkTheme),
+                        focusedContainerColor = if (darkTheme) Color(0xFF121725) else Color(0xFFF7F8FC),
+                        unfocusedContainerColor = if (darkTheme) Color(0xFF121725) else Color(0xFFF7F8FC),
+                        focusedIndicatorColor = accentColor(darkTheme),
+                        unfocusedIndicatorColor = borderColor(darkTheme),
+                        focusedPlaceholderColor = secondaryText(darkTheme),
+                        unfocusedPlaceholderColor = secondaryText(darkTheme),
+                        cursorColor = accentColor(darkTheme)
                     ),
                     placeholder = { Text("Write something...") }, minLines = 8
                 )
@@ -779,28 +977,28 @@ private fun SettingsScreen(
 @Composable
 private fun SettingsSection(title: String, darkTheme: Boolean, content: @Composable () -> Unit) {
     Column {
-        Text(title, color = if (darkTheme) Gold else Color(0xFF75562D), style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
-            modifier = Modifier.padding(start = 3.dp, bottom = 8.dp))
-        Surface(color = if (darkTheme) Color(0xFF171717) else Color.White, shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, if (darkTheme) Color(0xFF333333) else Color(0xFFE2DDE5))) { Column { content() } }
+        Text(title, color = accentColor(darkTheme), style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+        Surface(color = cardBackground(darkTheme), shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, borderColor(darkTheme))) { Column { content() } }
     }
 }
 
 @Composable
 private fun SettingsRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(color = Color(0xFF382241), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(34.dp)) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(12.dp), modifier = Modifier.size(40.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Gold, modifier = Modifier.size(18.dp))
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
             }
         }
-        Column(Modifier.padding(start = 11.dp).weight(1f)) {
-            Text(title, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.padding(start = 13.dp).weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall, lineHeight = 17.sp)
         }
     }
 }
@@ -810,14 +1008,18 @@ private fun SettingsSwitchRow(
     icon: ImageVector, title: String, subtitle: String,
     checked: Boolean, onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Surface(color = Color(0xFF382241), shape = RoundedCornerShape(10.dp), modifier = Modifier.size(34.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Gold, modifier = Modifier.size(18.dp)) }
+        Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(12.dp), modifier = Modifier.size(40.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+            }
         }
-        Column(Modifier.padding(start = 11.dp).weight(1f)) {
-            Text(title, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.padding(start = 13.dp).weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall, lineHeight = 17.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
@@ -837,16 +1039,18 @@ fun PinLockScreen(onUnlock: (String) -> Boolean) {
         }
     }
     Column(
-        Modifier.fillMaxSize().background(AppBackground).padding(horizontal = 34.dp, vertical = 28.dp),
+        Modifier.fillMaxSize().background(
+            Brush.linearGradient(listOf(Color(0xFF191A2A), Color(0xFF102D33)))
+        ).padding(horizontal = 34.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
-        Surface(color = Color(0xFF382044), shape = CircleShape, modifier = Modifier.size(76.dp)) {
+        Surface(color = Color(0xFF2C3150), shape = CircleShape, modifier = Modifier.size(76.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Lock, null, tint = Gold, modifier = Modifier.size(32.dp))
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text("My Notes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Gold)
+        Text("My Notes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
         Spacer(Modifier.height(7.dp))
         Text("Enter your PIN", color = Color(0xFFF3ECF6))
         Spacer(Modifier.height(22.dp))
@@ -883,7 +1087,7 @@ fun PinLockScreen(onUnlock: (String) -> Boolean) {
 
 @Composable
 private fun PinKey(number: String, onClick: () -> Unit) {
-    Surface(color = Color(0xFF24162B), shape = CircleShape,
+    Surface(color = Color(0xFF222A3D), shape = CircleShape,
         border = BorderStroke(1.dp, CardBorder), modifier = Modifier.size(62.dp).clickable(onClick = onClick)) {
         Box(contentAlignment = Alignment.Center) {
             Text(number, style = MaterialTheme.typography.headlineSmall)
