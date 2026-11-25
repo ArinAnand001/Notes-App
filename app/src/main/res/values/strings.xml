@@ -3,6 +3,6 @@
     <string name="app_label" translatable="false">My Notes</string>
     <!-- Public OAuth Web Client ID used as the server client ID by Credential Manager. -->
     <string name="default_web_client_id" translatable="false">747323895738-6dchn4te454m1nslmfdnlj1dmfqs1n80.apps.googleusercontent.com</string>
-    <string name="supabase_url" translatable="false">https://yjlnvdywdwmylyzccbs.supabase.co</string>
+    <string name="supabase_url" translatable="false">https://yjlnvdyydwdmylyzccbs.supabase.co</string>
     <string name="supabase_publishable_key" translatable="false">sb_publishable_VejFUH-MSc_20SDOccHr6w_q0AK7BPo</string>
 </resources>
