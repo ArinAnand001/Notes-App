@@ -59,3 +59,32 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish update to Supabase Storage
+        env:
+          SUPABASE_URL: https://yjlnvdyydwdmylyzccbs.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "SUPABASE_SERVICE_ROLE_KEY is not configured; APK artifact built but not published."
+            exit 0
+          fi
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.1.apk" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            -H "x-upsert: true" --data-binary "@$APK"
+          cat > version.json <<'EOF'
+          {
+            "versionCode": 2,
+            "versionName": "1.0.1",
+            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.1.apk",
+            "releaseNotes": "Adds the in-app update flow and interface refinements."
+          }
+          EOF
+          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/version.json" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -H "x-upsert: true" --data-binary "@version.json"
