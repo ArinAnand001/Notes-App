@@ -267,17 +267,21 @@ class MainActivity : ComponentActivity() {
 
     private fun runBackup(accessToken: String) {
         lifecycleScope.launch {
-            showMessage("Syncing notes with Google Drive…")
+            showMessage("Syncing notes and photos with Google Drive…")
             try {
                 val localNotes = viewModel.snapshotForBackup()
                 val result = withContext(Dispatchers.IO) {
-                    DriveBackupClient.backupAndMerge(localNotes, accessToken)
+                    DriveBackupClient.backupAndMerge(applicationContext, localNotes, accessToken)
                 }
                 viewModel.applySyncedNotes(result.notes)
                 val count = result.notes.count { !it.isDeleted }
+                val photoCount = result.notes.sumOf { note ->
+                    runCatching { org.json.JSONArray(note.imageUris).length() }.getOrDefault(0)
+                }
                 showMessage(
-                    if (result.createdNewBackup) "First Drive backup created. " + count + " notes saved."
-                    else "Drive backup merged. " + count + " notes available."
+                    (if (result.createdNewBackup) "First Drive photo backup created. "
+                    else "Drive backup and photo merge complete. ") +
+                        count + " notes and " + photoCount + " photo attachments saved."
                 )
             } catch (error: Exception) {
                 showMessage(error.localizedMessage ?: "Google Drive backup failed.")

@@ -671,7 +671,7 @@ private fun SettingsScreen(
                     "Save a backup and merge notes from Drive",
                     { if (user == null) onGoogleSignIn() else onDriveBackup() })
                 Text(
-                    "Backups are stored in this app's private Google Drive app-data area. Photo files remain on this device in this version.",
+                    "Backups are stored in this app's private Google Drive app-data area, including attached photos. Photos are restored to this device when you merge a backup.",
                     color = Muted, style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)
                 )
