@@ -516,7 +516,7 @@ private fun NoteEditorDialog(
                     }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onPickPhotos, enabled = photos.size < 10) {
-                        Icon(Icons.Default.Image, null); Text(" Add photos")
+                        Icon(Icons.Default.ImageIcon, null); Text(" Add photos")
                     }
                 }
                 if (photos.isNotEmpty()) {
