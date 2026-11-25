@@ -6,7 +6,6 @@ import android.webkit.MimeTypeMap
 import com.anand.notes.data.NoteEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.Headers
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -382,12 +381,12 @@ object DriveBackupClient {
 
         val multipart = MultipartBody.Builder()
             .setType("multipart/related".toMediaType())
+            // OkHttp derives each part's Content-Type from its RequestBody.
+            // Supplying Content-Type in part headers throws "Unexpected header: Content-Type".
             .addPart(
-                Headers.Builder().add("Content-Type", "application/json; charset=UTF-8").build(),
                 metadata.toString().toRequestBody("application/json; charset=UTF-8".toMediaType())
             )
             .addPart(
-                Headers.Builder().add("Content-Type", "application/zip").build(),
                 archive.asRequestBody("application/zip".toMediaType())
             )
             .build()

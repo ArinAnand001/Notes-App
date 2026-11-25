@@ -70,16 +70,16 @@ jobs:
             exit 0
           fi
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.4.apk" \
+          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.5.apk" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/vnd.android.package-archive" \
             -H "x-upsert: true" --data-binary "@$APK"
           cat > version.json <<'EOF'
           {
-            "versionCode": 5,
-            "versionName": "1.0.4",
-            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.4.apk",
-            "releaseNotes": "Adds the custom Notes app launcher icon."
+            "versionCode": 6,
+            "versionName": "1.0.5",
+            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.5.apk",
+            "releaseNotes": "Fixes Google Drive multipart upload for backup and merge."
           }
           EOF
           curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/version.json" \
