@@ -16,11 +16,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -314,7 +314,7 @@ fun NotesScreen(
                         ) {
                             if (pinnedNotes.isNotEmpty() && selectedCategory == "All") {
                                 item(span = { GridItemSpan(2) }) { SectionLabel("Pinned") }
-                                items(pinnedNotes, key = { it.id }) { note ->
+                                gridItems(pinnedNotes, key = { it.id }) { note ->
                                     NoteCard(note, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
                                         { viewModel.moveToTrash(note) },
                                         { viewModel.setStarred(note, !note.isStarred) },
@@ -324,7 +324,7 @@ fun NotesScreen(
                             item(span = { GridItemSpan(2) }) {
                                 SectionLabel(if (selectedCategory == "All") "Others" else selectedCategory)
                             }
-                            items(if (selectedCategory == "All") otherNotes else visibleNotes, key = { it.id }) { note ->
+                            gridItems(if (selectedCategory == "All") otherNotes else visibleNotes, key = { it.id }) { note ->
                                 NoteCard(note, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
                                     { viewModel.moveToTrash(note) },
                                     { viewModel.setStarred(note, !note.isStarred) },
@@ -375,7 +375,7 @@ private fun NotesGrid(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(notes, key = { it.id }) { note ->
+        gridItems(notes, key = { it.id }) { note ->
             NoteCard(note, { onOpen(note) }, { viewModel.moveToTrash(note) },
                 { viewModel.setStarred(note, !note.isStarred) },
                 { viewModel.setPinned(note, !note.isPinned) })
@@ -521,7 +521,7 @@ private fun NoteEditorDialog(
                 }
                 if (photos.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(photos) { uri ->
+                        listItems(photos) { uri ->
                             Box {
                                 NotePhoto(uri, Modifier.size(112.dp, 96.dp).clip(RoundedCornerShape(12.dp)))
                                 Surface(
