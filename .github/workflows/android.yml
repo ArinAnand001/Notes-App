@@ -78,7 +78,7 @@ jobs:
           {
             "versionCode": 9,
             "versionName": "1.0.8",
-            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.7.apk",
+            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.8.apk",
             "releaseNotes": "Archive, 7-day Trash, delete confirmation, and app information centre."
           }
           EOF
