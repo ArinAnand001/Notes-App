@@ -36,7 +36,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         title: String,
         content: String,
         category: String = existing?.category ?: "General",
-        imageUris: List<String> = existing?.let { decodePhotoUris(it.imageUris) } ?: emptyList()
+        imageUris: List<String> = existing?.let { decodeNotePhotoUris(it.imageUris) } ?: emptyList()
     ) {
         val now = System.currentTimeMillis()
         val cleanTitle = title.trim().ifBlank { "Untitled note" }
@@ -45,7 +45,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 title = cleanTitle,
                 content = content,
                 category = category,
-                imageUris = encodePhotoUris(imageUris),
+                imageUris = encodeNotePhotoUris(imageUris),
                 updatedAt = now,
                 isDeleted = false
             ) ?: NoteEntity(
@@ -53,7 +53,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 title = cleanTitle,
                 content = content,
                 category = category,
-                imageUris = encodePhotoUris(imageUris),
+                imageUris = encodeNotePhotoUris(imageUris),
                 createdAt = now,
                 updatedAt = now
             )
@@ -86,12 +86,12 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-private fun decodePhotoUris(value: String): List<String> = runCatching {
+private fun decodeNotePhotoUris(value: String): List<String> = runCatching {
     val array = org.json.JSONArray(value)
     List(array.length()) { index -> array.getString(index) }
 }.getOrDefault(emptyList())
 
-private fun encodePhotoUris(uris: List<String>): String {
+private fun encodeNotePhotoUris(uris: List<String>): String {
     val array = org.json.JSONArray()
     uris.distinct().take(10).forEach { array.put(it) }
     return array.toString()
