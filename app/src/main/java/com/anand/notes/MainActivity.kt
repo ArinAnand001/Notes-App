@@ -41,6 +41,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            val restoredUser = GoogleAuthManager.restoreSession(this@MainActivity)
+            if (restoredUser != null) viewModel.setGoogleUser(restoredUser)
+            else viewModel.clearGoogleUser()
+        }
+
         setContent {
             NotesScreen(
                 viewModel = viewModel,
