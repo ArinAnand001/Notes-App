@@ -1,4 +1,5 @@
 package com.anand.notes.drive
+
 import com.anand.notes.data.NoteEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,14 +65,18 @@ object DriveBackupClient {
                     content = item.optString("content"),
                     createdAt = item.optLong("createdAt"),
                     updatedAt = item.optLong("updatedAt"),
-                    isDeleted = item.optBoolean("isDeleted", false)
+                    isDeleted = item.optBoolean("isDeleted", false),
+                    isPinned = item.optBoolean("isPinned", false),
+                    isStarred = item.optBoolean("isStarred", false),
+                    category = item.optString("category", "General"),
+                    imageUris = item.optString("imageUris", "[]")
                 ))
             }
         }
     }
 
     private fun createBackup(payload: String, token: String) {
-        val boundary = "ArinsNotes" + UUID.randomUUID().toString().replace("-", "")
+        val boundary = "MyNotes" + UUID.randomUUID().toString().replace("-", "")
         val metadata = JSONObject().put("name", BACKUP_FILE_NAME)
             .put("parents", JSONArray().put("appDataFolder"))
         val multipart = buildString {
@@ -107,9 +112,13 @@ object DriveBackupClient {
                 .put("content", note.content)
                 .put("createdAt", note.createdAt)
                 .put("updatedAt", note.updatedAt)
-                .put("isDeleted", note.isDeleted))
+                .put("isDeleted", note.isDeleted)
+                .put("isPinned", note.isPinned)
+                .put("isStarred", note.isStarred)
+                .put("category", note.category)
+                .put("imageUris", note.imageUris))
         }
-        return JSONObject().put("schemaVersion", 1).put("app", "MyNotes")
+        return JSONObject().put("schemaVersion", 2).put("app", "MyNotes")
             .put("exportedAt", System.currentTimeMillis()).put("notes", array).toString()
     }
 

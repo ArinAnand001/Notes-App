@@ -1,4 +1,5 @@
 package com.anand.notes.data
+
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.util.UUID
@@ -10,5 +11,10 @@ data class NoteEntity(
     val content: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+    val isPinned: Boolean = false,
+    val isStarred: Boolean = false,
+    val category: String = "General",
+    /** JSON array of persisted content:// photo URIs selected by the user. */
+    val imageUris: String = "[]"
 )

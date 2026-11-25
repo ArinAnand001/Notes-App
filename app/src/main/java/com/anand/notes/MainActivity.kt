@@ -1,17 +1,23 @@
 package com.anand.notes
 
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.anand.notes.auth.GoogleAuthManager
 import com.anand.notes.drive.DriveBackupClient
+import com.anand.notes.security.PinLockManager
 import com.anand.notes.ui.NotesScreen
 import com.anand.notes.ui.NotesViewModel
+import com.anand.notes.ui.PinLockScreen
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
@@ -21,6 +27,8 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val viewModel: NotesViewModel by viewModels()
+    private var isLocked by mutableStateOf(false)
+    private var isPickingMedia = false
 
     private val driveAuthorizationLauncher =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -35,12 +43,16 @@ class MainActivity : ComponentActivity() {
                 if (accessToken.isNullOrBlank()) showMessage("Google Drive did not return an access token.")
                 else runBackup(accessToken)
             } catch (error: Exception) {
-                showMessage("Could not finish Drive authorization: " + (error.localizedMessage ?: "unknown error"))
+                showMessage("Could not finish Drive authorization: " +
+                    (error.localizedMessage ?: "unknown error"))
             }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isLocked = PinLockManager.hasPin(this)
+        applyScreenshotSetting()
+
         lifecycleScope.launch {
             val restoredUser = GoogleAuthManager.restoreSession(this@MainActivity)
             if (restoredUser != null) viewModel.setGoogleUser(restoredUser)
@@ -48,12 +60,68 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            NotesScreen(
-                viewModel = viewModel,
-                onGoogleSignIn = ::signInWithGoogle,
-                onGoogleSignOut = ::signOutGoogle,
-                onDriveBackup = ::requestDriveAccess
+            if (isLocked) {
+                PinLockScreen { enteredPin ->
+                    val verified = PinLockManager.verify(this@MainActivity, enteredPin)
+                    if (verified) isLocked = false
+                    verified
+                }
+            } else {
+                NotesScreen(
+                    viewModel = viewModel,
+                    onGoogleSignIn = ::signInWithGoogle,
+                    onGoogleSignOut = ::signOutGoogle,
+                    onDriveBackup = ::requestDriveAccess,
+                    pinEnabled = PinLockManager.hasPin(this),
+                    onPinSet = { pin ->
+                        PinLockManager.setPin(this, pin)
+                        isLocked = false
+                    },
+                    onPinClear = {
+                        PinLockManager.clearPin(this)
+                        isLocked = false
+                    },
+                    onVerifyPin = { pin -> PinLockManager.verify(this, pin) },
+                    autoLock = PinLockManager.isAutoLockEnabled(this),
+                    onAutoLockChange = { enabled ->
+                        PinLockManager.setAutoLockEnabled(this, enabled)
+                    },
+                    blockScreenshots = PinLockManager.blocksScreenshots(this),
+                    onBlockScreenshotsChange = { enabled ->
+                        PinLockManager.setBlockScreenshots(this, enabled)
+                        applyScreenshotSetting()
+                    },
+                    onPickingMediaChange = { isPickingMedia = it },
+                    onCheckUpdates = {
+                        showMessage("Installed version: " + BuildConfig.VERSION_NAME)
+                    }
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyScreenshotSetting()
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations && !isPickingMedia &&
+            PinLockManager.hasPin(this) && PinLockManager.isAutoLockEnabled(this)
+        ) {
+            isLocked = true
+        }
+        super.onStop()
+    }
+
+    private fun applyScreenshotSetting() {
+        if (PinLockManager.blocksScreenshots(this)) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
             )
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 
@@ -109,7 +177,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             .addOnFailureListener { error ->
-                showMessage("Google Drive authorization failed: " + (error.localizedMessage ?: "unknown error"))
+                showMessage("Google Drive authorization failed: " +
+                    (error.localizedMessage ?: "unknown error"))
             }
     }
 
