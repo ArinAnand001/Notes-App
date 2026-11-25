@@ -70,16 +70,16 @@ jobs:
             exit 0
           fi
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.7.apk" \
+          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.8.apk" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/vnd.android.package-archive" \
             -H "x-upsert: true" --data-binary "@$APK"
           cat > version.json <<'EOF'
           {
-            "versionCode": 8,
-            "versionName": "1.0.7",
+            "versionCode": 9,
+            "versionName": "1.0.8",
             "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.7.apk",
-            "releaseNotes": "Pin action: replaced the editor Save button with Pin."
+            "releaseNotes": "Archive, 7-day Trash, delete confirmation, and app information centre."
           }
           EOF
           curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/version.json" \

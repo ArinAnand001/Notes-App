@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Bookmarks
@@ -144,7 +146,7 @@ private fun categoryAccent(category: String): Color = when (category) {
     else -> Color(0xFF62CBB7)
 }
 private val NoteCategories = listOf("General", "Personal", "Work", "Ideas", "Important")
-private enum class MainTab { CATEGORIES, SEARCH, STARRED, SETTINGS }
+private enum class MainTab { CATEGORIES, SEARCH, STARRED, ARCHIVE, SETTINGS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,6 +169,8 @@ fun NotesScreen(
     onCheckUpdates: () -> Unit
 ) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val archivedNotes by viewModel.archivedNotes.collectAsStateWithLifecycle()
+    val trashedNotes by viewModel.trashedNotes.collectAsStateWithLifecycle()
     val user by viewModel.googleUser.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableStateOf(MainTab.CATEGORIES) }
     var search by remember { mutableStateOf("") }
@@ -176,6 +180,9 @@ fun NotesScreen(
     var pendingPhotos by remember { mutableStateOf(emptyList<String>()) }
     var categoryDialogOpen by remember { mutableStateOf(false) }
     var newCategoryName by remember { mutableStateOf("") }
+    var showInfo by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<NoteEntity?>(null) }
+    var trashMode by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val customCategories = remember {
         mutableStateListOf<String>().apply {
@@ -204,7 +211,7 @@ fun NotesScreen(
                 note.title.contains(search.trim(), true) || note.content.contains(search.trim(), true)
             MainTab.STARRED -> note.isStarred
             MainTab.CATEGORIES -> selectedCategory == "All" || note.category == selectedCategory
-            MainTab.SETTINGS -> false
+            MainTab.ARCHIVE, MainTab.SETTINGS -> false
         }
     }
     val pinnedNotes = visibleNotes.filter { it.isPinned }
@@ -240,6 +247,7 @@ fun NotesScreen(
                                     MainTab.CATEGORIES -> "My Notes"
                                     MainTab.SEARCH -> "Search"
                                     MainTab.STARRED -> "Starred notes"
+                                    MainTab.ARCHIVE -> "Archive"
                                     MainTab.SETTINGS -> "Settings"
                                 }, fontWeight = FontWeight.SemiBold
                             )
@@ -255,6 +263,8 @@ fun NotesScreen(
                     },
                     actions = {
                         if (selectedTab != MainTab.SETTINGS) {
+                            IconButton(onClick = { selectedTab = MainTab.ARCHIVE; trashMode = false }) { Icon(Icons.Default.Archive, "Archive folder") }
+                            IconButton(onClick = { showInfo = true }) { Icon(Icons.Default.Notifications, "App information and updates") }
                             ProfileAvatar(user = user, darkTheme = darkTheme,
                                 modifier = Modifier.padding(end = 14.dp).size(40.dp)
                                     .clickable { selectedTab = MainTab.SETTINGS })
@@ -350,6 +360,17 @@ fun NotesScreen(
             }
         ) { padding ->
             when (selectedTab) {
+                MainTab.ARCHIVE -> Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 12.dp)) {
+                        FilterChip(selected = !trashMode, onClick = { trashMode = false }, label = { Text("Archive (${archivedNotes.size})") })
+                        FilterChip(selected = trashMode, onClick = { trashMode = true }, label = { Text("Trash (${trashedNotes.size})") })
+                    }
+                    val folder = if (trashMode) trashedNotes else archivedNotes
+                    if (folder.isEmpty()) Text(if (trashMode) "Trash is empty · Deleted notes are kept for 7 days" else "No archived notes", modifier = Modifier.padding(20.dp), color = Muted)
+                    else LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        gridItems(folder, key = { it.id }) { note -> NoteCard(note, darkTheme, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true }, { deleteTarget = note }, { viewModel.setStarred(note, !note.isStarred) }, { viewModel.setPinned(note, !note.isPinned) }, { viewModel.restoreNote(note) }, "Restore") }
+                    }
+                }
                 MainTab.SETTINGS -> SettingsScreen(
                     user = user, noteCount = notes.size,
                     photoCount = notes.sumOf { decodePhotoUris(it.imageUris).size },
@@ -444,9 +465,9 @@ fun NotesScreen(
                                 item(span = { GridItemSpan(2) }) { SectionLabel("Pinned") }
                                 gridItems(pinnedNotes, key = { it.id }) { note ->
                                     NoteCard(note, darkTheme, { editingNote = note; pendingPhotos = decodePhotoUris(note.imageUris); editorOpen = true },
-                                        { viewModel.moveToTrash(note) },
+                                        { deleteTarget = note },
                                         { viewModel.setStarred(note, !note.isStarred) },
-                                        { viewModel.setPinned(note, !note.isPinned) })
+                                        { viewModel.setPinned(note, !note.isPinned) }, { viewModel.archiveNote(note) })
                                 }
                             }
                             item(span = { GridItemSpan(2) }) {
@@ -512,6 +533,11 @@ fun NotesScreen(
             }
         )
     }
+    if (deleteTarget != null) {
+        val target = deleteTarget!!
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text(if (trashMode) "Delete permanently?" else "Move to Trash?") }, text = { Text(if (trashMode) "This note will be permanently deleted." else "This note will stay in Trash for 7 days before permanent deletion.") }, confirmButton = { TextButton(onClick = { if (trashMode) viewModel.permanentlyDelete(target) else viewModel.moveToTrash(target); deleteTarget = null }) { Text(if (trashMode) "Delete" else "Move to Trash") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
+    }
+    if (showInfo) AlertDialog(onDismissRequest = { showInfo = false }, title = { Text("My Notes") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Created by Arin Anand", fontWeight = FontWeight.Bold); Text("ABOUT THE APP"); Text("A personal space to capture ideas, organise thoughts and keep important information."); Text("HOW TO USE"); Text("Tap + to create notes, add photos and choose categories. Pin or star important notes, search from Search, archive notes to keep them out of the main list. Deleted notes remain in Trash for 7 days."); Text("FEATURES"); Text("Photo attachments · Custom categories · Pin and Star · Search · Archive · 7-day Trash · Google Drive backup · App lock · Themes"); Text("APP UPDATES"); Text("Installed version: " + BuildConfig.VERSION_NAME + ". Use Check for updates in Settings to get the latest version.") } }, confirmButton = { TextButton(onClick = { showInfo = false; onCheckUpdates() }) { Text("Check updates") } }, dismissButton = { TextButton(onClick = { showInfo = false }) { Text("Close") } })
 }
 
 private fun starredLabel(count: Int) = count.toString() + " starred notes"
@@ -598,7 +624,8 @@ private fun NoteCard(
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onStar: () -> Unit,
-    onPin: () -> Unit
+    onPin: () -> Unit,
+    onArchive: () -> Unit = {}, archiveLabel: String = "Archive"
 ) {
     val noteTint = categoryTint(note.category, darkTheme)
     val categoryColor = categoryAccent(note.category)
@@ -666,6 +693,7 @@ private fun NoteCard(
                         tint = if (note.isStarred) Color(0xFFE7B957) else secondaryText(darkTheme),
                         modifier = Modifier.size(17.dp))
                 }
+                IconButton(onClick = onArchive, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Archive, archiveLabel, tint = secondaryText(darkTheme), modifier = Modifier.size(17.dp)) }
                 IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.DeleteOutline, "Move to trash",
                         tint = secondaryText(darkTheme), modifier = Modifier.size(17.dp))

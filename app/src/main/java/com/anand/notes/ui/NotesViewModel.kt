@@ -25,6 +25,9 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = emptyList()
     )
 
+    val archivedNotes = NotesDatabase.getInstance(application).noteDao().observeArchivedNotes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val trashedNotes = NotesDatabase.getInstance(application).noteDao().observeDeletedNotes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    init { viewModelScope.launch { repository.purgeExpiredTrash(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000) } }
     private val _googleUser = MutableStateFlow(GoogleAuthManager.currentUser(application))
     val googleUser: StateFlow<GoogleUser?> = _googleUser.asStateFlow()
 
@@ -49,7 +52,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 imageUris = encodeNotePhotoUris(imageUris),
                 isPinned = isPinned,
                 updatedAt = now,
-                isDeleted = false
+                isDeleted = false, deletedAt = 0, isArchived = false
             ) ?: NoteEntity(
                 id = UUID.randomUUID().toString(),
                 title = cleanTitle,
@@ -78,10 +81,13 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
 
     fun moveToTrash(note: NoteEntity) {
         viewModelScope.launch {
-            repository.save(note.copy(isDeleted = true, updatedAt = System.currentTimeMillis()))
+            repository.save(note.copy(isDeleted = true, deletedAt = System.currentTimeMillis(), isArchived = false, isPinned = false, updatedAt = System.currentTimeMillis()))
         }
     }
 
+    fun archiveNote(note: NoteEntity) { viewModelScope.launch { repository.save(note.copy(isArchived = true, isDeleted = false, deletedAt = 0, isPinned = false, updatedAt = System.currentTimeMillis())) } }
+    fun restoreNote(note: NoteEntity) { viewModelScope.launch { repository.save(note.copy(isArchived = false, isDeleted = false, deletedAt = 0, updatedAt = System.currentTimeMillis())) } }
+    fun permanentlyDelete(note: NoteEntity) { viewModelScope.launch { repository.deleteById(note.id) } }
     suspend fun snapshotForBackup(): List<NoteEntity> = repository.getAllNotes()
 
     fun applySyncedNotes(notes: List<NoteEntity>) {

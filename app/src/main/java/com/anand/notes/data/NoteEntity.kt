@@ -12,6 +12,8 @@ data class NoteEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val isDeleted: Boolean = false,
+    val deletedAt: Long = 0,
+    val isArchived: Boolean = false,
     val isPinned: Boolean = false,
     val isStarred: Boolean = false,
     val category: String = "General",

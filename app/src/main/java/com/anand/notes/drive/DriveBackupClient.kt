@@ -140,7 +140,7 @@ object DriveBackupClient {
                     content = item.optString("content"),
                     createdAt = item.optLong("createdAt"),
                     updatedAt = item.optLong("updatedAt"),
-                    isDeleted = item.optBoolean("isDeleted", false),
+                    isDeleted = item.optBoolean("isDeleted", false), deletedAt = item.optLong("deletedAt", 0), isArchived = item.optBoolean("isArchived", false),
                     isPinned = item.optBoolean("isPinned", false),
                     isStarred = item.optBoolean("isStarred", false),
                     category = item.optString("category", "General"),
@@ -277,7 +277,7 @@ object DriveBackupClient {
                         .put("content", note.content)
                         .put("createdAt", note.createdAt)
                         .put("updatedAt", note.updatedAt)
-                        .put("isDeleted", note.isDeleted)
+                        .put("isDeleted", note.isDeleted).put("deletedAt", note.deletedAt).put("isArchived", note.isArchived)
                         .put("isPinned", note.isPinned)
                         .put("isStarred", note.isStarred)
                         .put("category", note.category)
