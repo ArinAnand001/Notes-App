@@ -109,7 +109,7 @@ object DriveBackupClient {
                 .put("updatedAt", note.updatedAt)
                 .put("isDeleted", note.isDeleted))
         }
-        return JSONObject().put("schemaVersion", 1).put("app", "ArinsNotes")
+        return JSONObject().put("schemaVersion", 1).put("app", "MyNotes")
             .put("exportedAt", System.currentTimeMillis()).put("notes", array).toString()
     }
 
