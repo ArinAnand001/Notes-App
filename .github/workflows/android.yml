@@ -124,8 +124,8 @@ jobs:
           printf '%s' "$PUBLISHED_MANIFEST" | python3 -c '
           import json, sys
           manifest = json.load(sys.stdin)
-          assert manifest.get("versionCode") == 12, manifest
-          assert manifest.get("versionName") == "1.2.0", manifest
+          assert manifest.get("versionCode") == 13, manifest
+          assert manifest.get("versionName") == "1.3.0", manifest
           assert manifest.get("apkUrl", "").endswith("/MyNotes-1.3.0.apk"), manifest
           print("Published update manifest verified:", manifest["versionName"], manifest["versionCode"])
           '
