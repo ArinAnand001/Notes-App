@@ -42,7 +42,7 @@ private data class SupabaseSession(
     val user: GoogleUser
 )
 
-private class SupabaseAuthException(message: String) : Exception(message)
+private class SupabaseAuthException(val statusCode: Int, message: String) : Exception(message)
 
 object GoogleAuthManager {
     private const val SESSION_PREFS = "supabase_secure_session"
@@ -181,10 +181,17 @@ object GoogleAuthManager {
             writeSession(context, refreshed)
             refreshed.user
         } catch (error: SupabaseAuthException) {
-            clearStoredSession(context)
-            null
-        } catch (_: IOException) {
-            // Keep the cached user visible during a temporary network outage.
+            if (error.statusCode == 400 || error.statusCode == 401 || error.statusCode == 403) {
+                // An invalid/revoked refresh credential is different from a temporary server failure.
+                clearStoredSession(context)
+                null
+            } else {
+                // Rate limits and server errors must not log a user out.
+                session.user
+            }
+        } catch (_: Exception) {
+            // Network failures, transient server responses and malformed error bodies keep the
+            // encrypted cached session available. A subsequent refresh attempt can recover.
             session.user
         }
     }
@@ -253,7 +260,7 @@ object GoogleAuthManager {
                     ?: json.optString("error_description").takeIf { it.isNotBlank() }
                     ?: json.optString("error").takeIf { it.isNotBlank() }
                     ?: "Supabase authentication failed (HTTP ${response.code})."
-                throw SupabaseAuthException(message)
+                throw SupabaseAuthException(response.code, message)
             }
             return json
         }
