@@ -52,6 +52,8 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -488,7 +490,7 @@ fun NotesScreen(
 
     if (categoryDialogOpen) {
         AlertDialog(
-            onDismissRequest = { categoryDialogOpen = false },
+            colors = AlertDialogDefaults.colors(containerColor = Color(0xFFF7F4F8), titleContentColor = Color(0xFF17131A), textContentColor = Color(0xFF17131A)), onDismissRequest = { categoryDialogOpen = false },
             title = { Text("Create category") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -504,7 +506,7 @@ fun NotesScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF17131A)), onClick = {
                     val clean = newCategoryName.trim()
                     if (clean.isNotBlank() && (NoteCategories + customCategories).none { it.equals(clean, true) }) {
                         customCategories.add(clean)
@@ -535,7 +537,7 @@ fun NotesScreen(
     }
     if (deleteTarget != null) {
         val target = deleteTarget!!
-        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text(if (trashMode) "Delete permanently?" else "Move to Trash?") }, text = { Text(if (trashMode) "This note will be permanently deleted." else "This note will stay in Trash for 7 days before permanent deletion.") }, confirmButton = { TextButton(onClick = { if (trashMode) viewModel.permanentlyDelete(target) else viewModel.moveToTrash(target); deleteTarget = null }) { Text(if (trashMode) "Delete" else "Move to Trash") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
+        AlertDialog(colors = AlertDialogDefaults.colors(containerColor = Color(0xFFF7F4F8), titleContentColor = Color(0xFF17131A), textContentColor = Color(0xFF17131A)), onDismissRequest = { deleteTarget = null }, title = { Text(if (trashMode) "Delete permanently?" else "Move to Trash?") }, text = { Text(if (trashMode) "This note will be permanently deleted." else "This note will stay in Trash for 7 days before permanent deletion.") }, confirmButton = { TextButton(onClick = { if (trashMode) viewModel.permanentlyDelete(target) else viewModel.moveToTrash(target); deleteTarget = null }) { Text(if (trashMode) "Delete" else "Move to Trash") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
     }
     if (showInfo) AlertDialog(onDismissRequest = { showInfo = false }, title = { Text("My Notes") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Created by Arin Anand", fontWeight = FontWeight.Bold); Text("ABOUT THE APP"); Text("A personal space to capture ideas, organise thoughts and keep important information."); Text("HOW TO USE"); Text("Tap + to create notes, add photos and choose categories. Pin or star important notes, search from Search, archive notes to keep them out of the main list. Deleted notes remain in Trash for 7 days."); Text("FEATURES"); Text("Photo attachments · Custom categories · Pin and Star · Search · Archive · 7-day Trash · Google Drive backup · App lock · Themes"); Text("APP UPDATES"); Text("Installed version: " + BuildConfig.VERSION_NAME + ". Use Check for updates in Settings to get the latest version.") } }, confirmButton = { TextButton(onClick = { showInfo = false; onCheckUpdates() }) { Text("Check updates") } }, dismissButton = { TextButton(onClick = { showInfo = false }) { Text("Close") } })
 }
@@ -998,7 +1000,7 @@ private fun SettingsScreen(
         }
         AlertDialog(
             onDismissRequest = { pinStage = "idle"; pinInput = ""; pinError = "" },
-            title = { Text(title) },
+            title = { Text(title, color = Color(0xFF17131A)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(when (pinStage) {
@@ -1006,7 +1008,7 @@ private fun SettingsScreen(
                         "confirm" -> "Enter the same four digits again."
                         "verify_change" -> "Enter your current PIN to continue."
                         else -> "Confirm your PIN before turning off app lock."
-                    }, color = Muted)
+                    }, color = Color(0xFF514957))
                     OutlinedTextField(
                         value = pinInput,
                         onValueChange = { value ->
@@ -1016,13 +1018,24 @@ private fun SettingsScreen(
                         },
                         singleLine = true, visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        label = { Text("4-digit PIN") }
+                        colors = TextFieldDefaults.colors(
+                            focusedTextColor = Color(0xFF17131A),
+                            unfocusedTextColor = Color(0xFF17131A),
+                            focusedContainerColor = Color(0xFFFFFFFF),
+                            unfocusedContainerColor = Color(0xFFFFFFFF),
+                            focusedIndicatorColor = Color(0xFF76558B),
+                            unfocusedIndicatorColor = Color(0xFF8C8490),
+                            focusedLabelColor = Color(0xFF76558B),
+                            unfocusedLabelColor = Color(0xFF514957),
+                            cursorColor = Color(0xFF76558B)
+                        ),
+                        label = { Text("4-digit PIN", color = Color(0xFF514957)) }
                     )
                     if (pinError.isNotBlank()) Text(pinError, color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
-                Button(onClick = { submitPin() }, enabled = pinInput.length == 4) { Text("Continue") }
+                Button(colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDDD3E5), contentColor = Color(0xFF17131A)), onClick = { submitPin() }, enabled = pinInput.length == 4) { Text("Continue") }
             },
             dismissButton = {
                 TextButton(onClick = { pinStage = "idle"; pinInput = ""; pinError = "" }) { Text("Cancel") }
