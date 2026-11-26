@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -141,6 +142,7 @@ private val CardBackground = Color(0xFF211824)
 private val CardBorder = Color(0xFF38283F)
 private val Accent = Color(0xFF9565A8)
 private val MidnightPlum = Color(0xFF9565A8)
+private const val InlinePhotoMarker: Char = '\uFFFC'
 private val Gold = Color(0xFFD4B66A)
 private val Muted = Color(0xFFB4A8B9)
 
@@ -786,7 +788,8 @@ private fun NoteEditorDialog(
     var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
     var body by remember(note?.id) { mutableStateOf(TextFieldValue(note?.content.orEmpty())) }
     var category by remember(note?.id) { mutableStateOf(note?.category ?: "Home") }
-    var photos by remember(note?.id, initialPhotos) { mutableStateOf(initialPhotos) }
+    var photos by remember(note?.id) { mutableStateOf(initialPhotos) }
+    var lastInitialPhotos by remember(note?.id) { mutableStateOf(initialPhotos) }
     var categoryMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var formatMenu by remember { mutableStateOf(false) }
@@ -822,6 +825,21 @@ private fun NoteEditorDialog(
         val delta = replacement.length - existing.length
         val nextCursor = if (cursor >= lineStart + existing.length) cursor + delta else cursor
         body = TextFieldValue(next, TextRange(nextCursor.coerceIn(0, next.length)))
+    }
+
+    fun insertPhotoAtCursor(uri: String) {
+        val cursor = body.selection.min.coerceIn(0, body.text.length)
+        val photoIndex = body.text.take(cursor).count { it == InlinePhotoMarker }
+        val next = body.text.substring(0, cursor) + InlinePhotoMarker + body.text.substring(cursor)
+        rememberCurrentText()
+        photos = photos.toMutableList().apply { add(photoIndex.coerceIn(0, size), uri) }
+        body = TextFieldValue(next, TextRange(cursor + 1))
+    }
+
+    LaunchedEffect(initialPhotos) {
+        val added = initialPhotos.filterNot { it in lastInitialPhotos }
+        added.forEach { uri -> if (photos.size < 10) insertPhotoAtCursor(uri) }
+        lastInitialPhotos = initialPhotos
     }
 
     fun wrapSelection(before: String, after: String) {
@@ -962,19 +980,19 @@ private fun NoteEditorDialog(
                     }
                 )
 
-                if (photos.isNotEmpty()) {
+                val inlinePhotoCount = body.text.count { it == InlinePhotoMarker }
+                val legacyPhotos = photos.drop(inlinePhotoCount)
+                if (legacyPhotos.isNotEmpty()) {
                     LazyRow(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        listItems(photos) { uri ->
+                        listItems(legacyPhotos) { uri ->
                             Box {
                                 NotePhoto(uri, Modifier.size(118.dp, 104.dp).clip(RoundedCornerShape(12.dp)))
-                                Surface(
-                                    color = Color(0xCC17131B), shape = CircleShape,
+                                Surface(color = Color(0xCC17131B), shape = CircleShape,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                                        .size(25.dp).clickable { photos = photos - uri }
-                                ) {
+                                        .size(25.dp).clickable { photos = photos - uri }) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.Close, "Remove photo", tint = Color.White,
                                             modifier = Modifier.size(15.dp))
@@ -986,30 +1004,72 @@ private fun NoteEditorDialog(
                 }
 
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    BasicTextField(
-                        value = body,
-                        onValueChange = { next ->
-                            if (next.text != body.text) {
-                                undoHistory.add(body.text)
-                                if (undoHistory.size > 60) undoHistory.removeAt(0)
-                                redoHistory.clear()
-                            }
-                            body = next
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = ink, fontSize = 19.sp, lineHeight = 29.sp
-                        ),
-                        decorationBox = { inner ->
-                            Box(Modifier.fillMaxSize()) {
-                                if (body.text.isBlank()) {
-                                    Text("Note here", color = mutedInk.copy(alpha = 0.42f),
-                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp))
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        val segments = body.text.split(InlinePhotoMarker)
+                        var globalStart = 0
+                        segments.forEachIndexed { index, segment ->
+                            val segmentStart = globalStart
+                            val globalSelection = body.selection.start
+                            val localSelection = if (globalSelection in segmentStart..(segmentStart + segment.length)) {
+                                TextRange((globalSelection - segmentStart).coerceIn(0, segment.length))
+                            } else TextRange(segment.length)
+                            BasicTextField(
+                                value = TextFieldValue(segment, localSelection),
+                                onValueChange = { next ->
+                                    val updated = body.text.replaceRange(
+                                        segmentStart, segmentStart + segment.length, next.text
+                                    )
+                                    if (updated != body.text) {
+                                        undoHistory.add(body.text)
+                                        if (undoHistory.size > 60) undoHistory.removeAt(0)
+                                        redoHistory.clear()
+                                    }
+                                    body = TextFieldValue(updated,
+                                        TextRange((segmentStart + next.selection.start).coerceIn(0, updated.length)))
+                                },
+                                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 32.dp),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    color = ink, fontSize = 19.sp, lineHeight = 29.sp
+                                ),
+                                decorationBox = { inner ->
+                                    Box {
+                                        if (body.text.isBlank()) {
+                                            Text("Note here", color = mutedInk.copy(alpha = 0.55f),
+                                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp))
+                                        }
+                                        inner()
+                                    }
                                 }
-                                inner()
+                            )
+                            globalStart += segment.length
+                            if (index < segments.lastIndex) {
+                                val uri = photos.getOrNull(index)
+                                if (uri != null) {
+                                    Box(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                                        NotePhoto(uri, Modifier.fillMaxWidth().heightIn(max = 230.dp)
+                                            .clip(RoundedCornerShape(12.dp)))
+                                        Surface(color = Color(0xCC17131B), shape = CircleShape,
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                                                .size(27.dp).clickable {
+                                                    val markerPosition = globalStart
+                                                    body = TextFieldValue(
+                                                        body.text.removeRange(markerPosition, markerPosition + 1),
+                                                        TextRange(markerPosition))
+                                                    photos = photos.toMutableList().apply {
+                                                        if (index in indices) removeAt(index)
+                                                    }
+                                                }) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.Close, "Remove photo", tint = Color.White,
+                                                    modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                                globalStart += 1
                             }
                         }
-                    )
+                    }
                 }
 
                 if (formatMenu) {
