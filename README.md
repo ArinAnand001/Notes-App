@@ -1,6 +1,6 @@
 # My Notes
 
-A native Android notes app built with Kotlin, Jetpack Compose and Room. The app is offline-first: note content is stored locally on the device, and Google Drive backup is started manually by the user.
+A native Android notes app built with Kotlin, Jetpack Compose and Room. The app is offline-first: note content is stored locally on the device, then synced to the signed-in user's Google Drive after separate Drive access is granted.
 
 ## Features
 
