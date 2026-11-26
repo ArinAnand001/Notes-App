@@ -53,7 +53,8 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         content: String,
         category: String = existing?.category ?: "General",
         imageUris: List<String> = existing?.let { decodeNotePhotoUris(it.imageUris) } ?: emptyList(),
-        isPinned: Boolean = existing?.isPinned ?: false
+        isPinned: Boolean = existing?.isPinned ?: false,
+        onSaved: (() -> Unit)? = null
     ) {
         val now = System.currentTimeMillis()
         val cleanTitle = title.trim().ifBlank { "Untitled note" }
@@ -80,6 +81,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 updatedAt = now
             )
             repository.save(note)
+            onSaved?.invoke()
         }
     }
 
