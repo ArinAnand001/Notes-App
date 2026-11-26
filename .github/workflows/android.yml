@@ -107,7 +107,7 @@ jobs:
 
           cat > version.json <<'EOF'
           {
-            "versionCode": 11,
+            "versionCode": 12,
             "versionName": "1.2.0",
             "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.2.0.apk",
             "releaseNotes": "Midnight Plum redesign, calendar, rich note editor and automatic Google Drive sync."
@@ -124,7 +124,7 @@ jobs:
           printf '%s' "$PUBLISHED_MANIFEST" | python3 -c '
           import json, sys
           manifest = json.load(sys.stdin)
-          assert manifest.get("versionCode") == 11, manifest
+          assert manifest.get("versionCode") == 12, manifest
           assert manifest.get("versionName") == "1.2.0", manifest
           assert manifest.get("apkUrl", "").endswith("/MyNotes-1.2.0.apk"), manifest
           print("Published update manifest verified:", manifest["versionName"], manifest["versionCode"])
