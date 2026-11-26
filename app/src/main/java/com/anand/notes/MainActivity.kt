@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                     .getBoolean("guest_mode", false)
             }
             authReady = true
-            if (restoredUser != null) requestDriveAccess(automatic = true)
+            if (restoredUser != null && !isLocked) requestDriveAccess(automatic = true)
         }
 
         setContent {
@@ -127,7 +127,10 @@ class MainActivity : ComponentActivity() {
                     accountEmail = viewModel.googleUser.value?.email,
                     onUnlock = { enteredPin ->
                         val verified = PinLockManager.verify(this@MainActivity, enteredPin)
-                        if (verified) isLocked = false
+                        if (verified) {
+                            isLocked = false
+                            if (viewModel.googleUser.value != null) requestDriveAccess(automatic = true)
+                        }
                         verified
                     }
                 )
