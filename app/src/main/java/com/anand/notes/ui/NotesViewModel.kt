@@ -51,7 +51,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         existing: NoteEntity?,
         title: String,
         content: String,
-        category: String = existing?.category ?: "General",
+        category: String = existing?.category ?: "Home",
         imageUris: List<String> = existing?.let { decodeNotePhotoUris(it.imageUris) } ?: emptyList(),
         isPinned: Boolean = existing?.isPinned ?: false,
         onSaved: (() -> Unit)? = null
