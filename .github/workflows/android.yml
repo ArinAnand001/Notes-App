@@ -70,15 +70,15 @@ jobs:
             exit 0
           fi
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.8.apk" \
+          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.9.apk" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/vnd.android.package-archive" \
             -H "x-upsert: true" --data-binary "@$APK"
           cat > version.json <<'EOF'
           {
-            "versionCode": 9,
-            "versionName": "1.0.8",
-            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.8.apk",
+            "versionCode": 10,
+            "versionName": "1.0.9",
+            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.9.apk",
             "releaseNotes": "Archive, 7-day Trash, delete confirmation, and app information centre."
           }
           EOF
