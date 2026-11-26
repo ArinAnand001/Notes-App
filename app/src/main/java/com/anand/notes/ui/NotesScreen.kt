@@ -815,8 +815,8 @@ private fun NoteEditorDialog(
 
     fun toggleLinePrefix(prefix: String) {
         val cursor = body.selection.start.coerceIn(0, body.text.length)
-        val lineStart = body.text.lastIndexOf('\\n', (cursor - 1).coerceAtLeast(0)) + 1
-        val lineEnd = body.text.indexOf('\\n', cursor).let { if (it < 0) body.text.length else it }
+        val lineStart = body.text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)) + 1
+        val lineEnd = body.text.indexOf('\n', cursor).let { if (it < 0) body.text.length else it }
         val line = body.text.substring(lineStart, lineEnd)
         val existing = Regex("^(?:☐ |• |\\\\d+\\\\. )").find(line)?.value.orEmpty()
         val replacement = if (existing == prefix) "" else prefix
@@ -1045,13 +1045,13 @@ private fun NoteEditorDialog(
                             if (index < segments.lastIndex) {
                                 val uri = photos.getOrNull(index)
                                 if (uri != null) {
+                                    val markerPosition = globalStart
                                     Box(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
                                         NotePhoto(uri, Modifier.fillMaxWidth().heightIn(max = 230.dp)
                                             .clip(RoundedCornerShape(12.dp)))
                                         Surface(color = Color(0xCC17131B), shape = CircleShape,
                                             modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
                                                 .size(27.dp).clickable {
-                                                    val markerPosition = globalStart
                                                     body = TextFieldValue(
                                                         body.text.removeRange(markerPosition, markerPosition + 1),
                                                         TextRange(markerPosition))
