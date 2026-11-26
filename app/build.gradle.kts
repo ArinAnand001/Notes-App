@@ -5,9 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// GitHub Actions supplies these environment variables after decoding the private
-// keystore into the runner's temporary directory. No signing material is stored
-// in the repository.
+// CI injects the upload keystore from encrypted repository secrets.
 val stableKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 val stableKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
 val stableKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
@@ -25,8 +23,8 @@ android {
         applicationId = "com.anand.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.0.9"
+        versionCode = 11
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -41,12 +39,18 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            // Until repository secrets are added, local/debug builds retain the
-            // standard Android debug certificate. GitHub Actions uses the stable
-            // certificate once the secrets are configured.
             if (hasStableSigning) {
                 signingConfig = signingConfigs.getByName("stable")
             }
+        }
+        getByName("release") {
+            // A distributable release is signed with the same stable key used for upgrades.
+            // Local debug builds remain usable without importing that private key.
+            if (hasStableSigning) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -80,4 +84,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }

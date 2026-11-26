@@ -1,4 +1,4 @@
-name: Android build
+name: My Notes Android release
 
 on:
   push:
@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  build-debug-apk:
-    name: Build debug APK
+  build-release-apk:
+    name: Test and build signed release APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -37,6 +37,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode stable Android signing key
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -44,46 +45,90 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/my-notes-upload.jks"
           chmod 600 "$RUNNER_TEMP/my-notes-upload.jks"
 
-      - name: Build debug APK
+      - name: Verify signing configuration
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD repository secret"; exit 1; }
+
+      - name: Run unit tests and build release APK
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/my-notes-upload.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease
 
-      - name: Upload debug APK
+      - name: Run unit tests and build debug APK for pull request validation
+        if: github.event_name == 'pull_request'
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug
+
+      - name: Verify release APK package and version
+        if: github.event_name != 'pull_request'
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.anand.notes' versionCode='11' versionName='1.1.0'"
+
+      - name: Upload signed release APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: MyNotes-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: MyNotes-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
-      - name: Publish update to Supabase Storage
+      - name: Publish and verify update in Supabase Storage
+        if: github.event_name != 'pull_request'
         env:
           SUPABASE_URL: https://yjlnvdyydwdmylyzccbs.supabase.co
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           if [ -z "$SUPABASE_SECRET_KEY" ]; then
-            echo "SUPABASE_SECRET_KEY is not configured; APK artifact built but not published."
-            exit 0
+            echo "::error::SUPABASE_SECRET_KEY is missing; update publishing cannot be skipped."
+            exit 1
           fi
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.0.9.apk" \
+
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APK_URL="$SUPABASE_URL/storage/v1/object/public/app-updates/MyNotes-1.1.0.apk"
+
+          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.1.0.apk" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/vnd.android.package-archive" \
+            -H "Cache-Control: public, max-age=31536000, immutable" \
             -H "x-upsert: true" --data-binary "@$APK"
+
           cat > version.json <<'EOF'
           {
-            "versionCode": 10,
-            "versionName": "1.0.9",
-            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.0.9.apk",
-            "releaseNotes": "Archive, 7-day Trash, delete confirmation, and app information centre."
+            "versionCode": 11,
+            "versionName": "1.1.0",
+            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.1.0.apk",
+            "releaseNotes": "Improved Drive backup restore and deletion sync; signed release build."
           }
           EOF
+
           curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/version.json" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/json" \
             -H "Cache-Control: no-cache, no-store, max-age=0" \
             -H "x-upsert: true" --data-binary "@version.json"
+
+          PUBLISHED_MANIFEST="$(curl --fail --silent --show-error "$SUPABASE_URL/storage/v1/object/public/app-updates/version.json?verify=$(date +%s)")"
+          printf '%s' "$PUBLISHED_MANIFEST" | python3 -c '
+          import json, sys
+          manifest = json.load(sys.stdin)
+          assert manifest.get("versionCode") == 11, manifest
+          assert manifest.get("versionName") == "1.1.0", manifest
+          assert manifest.get("apkUrl", "").endswith("/MyNotes-1.1.0.apk"), manifest
+          print("Published update manifest verified:", manifest["versionName"], manifest["versionCode"])
+          '
+
+          curl --fail --silent --show-error --range 0-0 "$APK_URL" -o /dev/null
+          echo "Published release APK is publicly reachable."

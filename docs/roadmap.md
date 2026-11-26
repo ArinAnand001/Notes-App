@@ -1,38 +1,26 @@
-# Development roadmap
+# My Notes — release checklist
 
-## Phase 0 — Repository reset
-- [x] Preserve the previous Supabase implementation on a backup branch.
-- [x] Remove Supabase from the main branch.
-- [x] Document Google Drive app-data storage.
+## Implemented in the current app
 
-## Phase 1 — Working Android foundation
-- [x] Add Kotlin + Jetpack Compose project.
-- [x] Add Room local database.
-- [x] Implement create, edit, search and soft delete for notes.
-- [x] Add GitHub Actions debug APK workflow.
-- [ ] Verify the first Actions build and install on a physical Android device.
+- [x] Kotlin + Jetpack Compose Android application.
+- [x] Room local database with migrations.
+- [x] Google sign-in through Credential Manager and Supabase Auth.
+- [x] Explicit Google Drive app-data authorization.
+- [x] Manual ZIP backup/merge with attached photo bytes.
+- [x] Note creation, editing, search, categories, pin and star.
+- [x] Archive, restore, delete confirmation and seven-day Trash.
+- [x] Permanent deletion markers to prevent backup resurrection.
+- [x] PIN lock, auto-lock, screenshot blocking and themes.
+- [x] In-app APK update check and Supabase Storage publishing.
+- [x] Unit tests for note backup merge policy.
+- [x] Signed release APK build in GitHub Actions.
 
-## Phase 2 — Google account and Drive
-- [x] Add Google account sign-in using Credential Manager.
-- [x] Request Drive app-data authorization separately.
-- [x] Implement initial Drive backup and merge.
-- [ ] Configure Google Cloud OAuth clients and enable Drive API.
-- [ ] Test first backup, restore/merge and access revocation.
+## Still recommended before public distribution
 
-## Phase 3 — Reliable synchronisation
-- [ ] Add per-note versions and a conflict-copy strategy.
-- [ ] Add background scheduling and network retry/backoff.
-- [ ] Add resumable uploads and integrity checks.
-- [ ] Test offline edits and concurrent edits on two Android devices.
-
-## Phase 4 — Notes product features
-- [ ] Rich text editor and formatting.
-- [ ] Folders, labels, pinning and archive.
-- [ ] Attachments and images.
-- [ ] Reminders and notifications.
-- [ ] Export, import and encrypted local backup.
-
-## Phase 5 — Release
-- [ ] Configure protected release signing.
-- [ ] Test updates and data retention.
-- [ ] Produce a signed release APK.
+- [ ] Test upgrades from each previously distributed signed APK on physical devices.
+- [ ] Test Drive backup/restore with two separate Google accounts and two Android devices.
+- [ ] Add a formal privacy policy and support contact to the OAuth consent screen and any store listing.
+- [ ] Consider application-level encryption for the Room database and Drive backup.
+- [ ] Consider per-account local note partitioning for shared devices.
+- [ ] Replace last-write-wins with conflict copies/versioning if simultaneous multi-device edits become a supported use case.
+- [ ] Decide whether to distribute directly as a signed APK or prepare a Google Play App Bundle and Play App Signing configuration.

@@ -14,9 +14,11 @@ data class NoteEntity(
     val isDeleted: Boolean = false,
     val deletedAt: Long = 0,
     val isArchived: Boolean = false,
+    /** Hidden sync marker: content is erased but deletion propagates through Drive backups. */
+    val isPermanentlyDeleted: Boolean = false,
     val isPinned: Boolean = false,
     val isStarred: Boolean = false,
     val category: String = "General",
-    /** JSON array of persisted content:// photo URIs selected by the user. */
+    /** JSON array of persisted content:// or restored file:// photo URIs. */
     val imageUris: String = "[]"
 )

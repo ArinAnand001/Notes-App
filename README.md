@@ -1,87 +1,83 @@
 # My Notes
 
-A native Android notes app with **offline-first local storage** and **Google Drive app-data backup**. Supabase and Firebase are not used.
+A native Android notes app built with Kotlin, Jetpack Compose and Room. The app is offline-first: note content is stored locally on the device, and Google Drive backup is started manually by the user.
 
-## Included in this first build
+## Features
 
-- Kotlin + Jetpack Compose Android app.
-- Room database for notes stored locally on the device.
-- Create, edit, search and move notes to trash.
-- Google account sign-in using Android Credential Manager.
-- Separate Google Drive authorization using Google Identity Services.
-- Manual backup and merge to the app's private Drive \`appDataFolder\`.
-- GitHub Actions workflow that builds a debug APK.
+- Create, edit, search and categorize notes.
+- Add up to 10 photo attachments to a note.
+- Pin and star important notes.
+- Archive notes and restore them.
+- Move notes to Trash; Trash entries are retained for seven days, then converted to permanent deletion markers.
+- Google sign-in, optional four-digit app lock, auto-lock, screenshot blocking and light/dark appearance.
+- Manual Google Drive backup/merge, including attached photo bytes.
+- In-app update check backed by a public Supabase Storage manifest and APK.
 
-## Important Drive behaviour
+## Where data is stored
 
-The app uses Google's \`drive.appdata\` scope. The backup is stored in a hidden app-specific Drive area; it does **not** appear in the normal Drive file list. The area is accessible only to this app.
+| Data | Storage location |
+|---|---|
+| Note titles, text, categories, flags and timestamps | Room/SQLite database in this app's private storage on the Android device |
+| Selected photo attachments | The app stores the selected photo URI and a persisted read permission; the original photo remains with its Android/media provider until backed up |
+| Photos restored from Drive backup | App-private `files/drive_backup_photos` directory |
+| Google sign-in session | Encrypted locally with AES-GCM; its encryption key is held by Android Keystore |
+| PIN verifier and app preferences | Android SharedPreferences; the PIN verifier is HMAC-protected with an Android Keystore key |
+| User-controlled backup | The signed-in user's hidden Google Drive `appDataFolder`, only after the user starts Backup and merge |
+| Sign-in identity/session issuance | Supabase Auth, using Google as the identity provider |
+| App update APK and `version.json` | Public Supabase Storage bucket `app-updates` |
+| Source code and CI artifacts | Private GitHub repository and GitHub Actions artifact storage |
 
-The first backup creates \`arins_notes_backup.json\`. Later backups download the stored snapshot, merge records by note ID and last-edit timestamp, then upload the merged snapshot. This is an initial manual backup/merge implementation, not yet a continuously running or conflict-proof sync engine. Simultaneous edits on multiple devices need more testing and a stronger conflict protocol before being relied on.
+**Supabase does not store note text or photo content.** In this app it is used for Google-backed authentication and distributing app updates. There is no Firebase integration and no Supabase database table containing notes.
 
-## Open in Android Studio
+## Backup and synchronisation behaviour
 
-1. Clone this repository and open its root folder.
-2. Let Android Studio sync Gradle.
-3. Run \`./gradlew signingReport\` to get the debug signing SHA-1.
-4. In Google Cloud Console, create an **Android OAuth client** for package \`com.anand.notes\` using that debug SHA-1.
-5. Create or use a **Web application OAuth client ID** in the same Google Cloud project.
-6. Enable the **Google Drive API** for that Cloud project.
-7. Replace \`YOUR_WEB_CLIENT_ID.apps.googleusercontent.com\` in \`app/src/main/res/values/strings.xml\` with the Web client ID. This is a client ID, not a client secret.
-8. Install the app on a device with Google Play services.
+- Notes remain local unless the user explicitly runs **Settings → Back up and merge**.
+- Drive backup uses the narrow `https://www.googleapis.com/auth/drive.appdata` scope. Its application data folder is hidden from the normal Drive file list and is accessible to this app.
+- Backup is manual, not continuous. The app uses a last-write-wins merge for edits. Concurrent edits to the same note on different devices are not a conflict-proof collaboration system.
+- A permanent deletion is represented in the backup by a content-free ID marker, so an older backup cannot bring the note back. The note's title, body and photo references are removed from the local record when it is permanently deleted.
+- Each Google account has its own Drive app-data area. Use the same Google account on each device when you intend to share one backup. Local notes are device-local and are not isolated into separate on-device profiles when the signed-in Google account changes.
+- Custom category names are stored locally. A note's category value is backed up, but the custom category list itself is not separately synced.
 
-No OAuth client secret, access token or refresh token belongs in this Android repository. Keep the Web client ID as a non-secret configuration value.
+## Google Cloud and Supabase configuration
 
-## Google Drive permission
+The app uses Google OAuth for native Android sign-in and a separate Google Drive authorization request:
 
-The app asks for Drive access only when the user taps **Back up and merge**. It requests:
+1. Enable the Google Drive API in the Google Cloud project.
+2. Register an Android OAuth client for package `com.anand.notes` and the SHA-1 certificate used to sign the installed APK.
+3. Register a Web application OAuth client. Its client ID is the value packaged in `strings.xml`.
+4. Configure the Google provider in Supabase Auth with the corresponding Google client ID(s) and client secret. The secret belongs in Supabase configuration and must never be packaged in the APK or committed to Git.
+5. Configure the OAuth consent screen as External for a public consumer app. While the app is in Testing status, only explicitly listed test users can sign in. Once the OAuth app is published and any required verification is complete, users do not need to be individually added as test users.
+6. Declare the `drive.appdata` scope in the OAuth consent configuration. Google currently classifies this as a non-sensitive Drive scope.
 
-\`https://www.googleapis.com/auth/drive.appdata\`
+Do not add users' email addresses to the Android OAuth client itself. The test-user allowlist applies only while an External OAuth app is in Testing status.
 
-The app does not request broad access to the user's normal Drive files.
+## Build and release
 
-## Build an APK
+GitHub Actions runs unit tests, creates a signed release APK and publishes the APK plus `version.json` to Supabase Storage. The workflow requires the repository secrets:
 
-The GitHub Actions workflow runs on pushes to \`main\` and can also be started manually from the Actions tab. After a successful run, download the **MyNotes-debug-apk** artifact from that workflow run.
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+- `SUPABASE_SECRET_KEY`
 
-For a local build:
+Do not commit the keystore, passwords or Supabase secret key. The Android package ID is `com.anand.notes`.
 
-\`\`\`bash
-./gradlew assembleDebug
-\`\`\`
+For a local development build:
 
-APK output:
+```bash
+./gradlew testDebugUnitTest assembleDebug
+```
 
-\`app/build/outputs/apk/debug/app-debug.apk\`
+A local release build requires the same signing environment variables as CI:
 
-## Project structure
+```bash
+./gradlew assembleRelease
+```
 
-\`\`\`
-app/src/main/
-  java/com/anand/notes/
-    auth/       Google account identity
-    data/       Room database and notes repository
-    drive/      Google Drive app-data backup client
-    ui/         Compose screen and ViewModel
-    MainActivity.kt
-  res/          app name, theme and OAuth client ID placeholder
-docs/
-  architecture.md
-  roadmap.md
-.github/workflows/
-  android.yml
-\`\`\`
+## Security notes and known boundaries
 
-## Privacy and repository safety
-
-- Keep this repository private while developing.
-- Never commit OAuth client secrets, access tokens, refresh tokens, keystores or passwords.
-- Local note content stays in the Room database unless the user explicitly starts a Drive backup.
-- Signing and production release configuration will be added separately from the debug APK workflow.
-
-
-> Build validation: see the latest run under GitHub Actions.
-
-
-The CI job installs Android SDK Platform 36 and Build Tools 36.0.0 before building.
-
-The CI setup installs platform-tools and the Android 36 platform explicitly.
+- The four-digit PIN is an app access gate, not database encryption. The Room SQLite database and photo files are in Android app-private storage but are not encrypted by an application-level database cipher.
+- Google Drive backup is stored in the user's Google account but is not additionally end-to-end encrypted by this app.
+- The app does not perform background or real-time multi-device synchronisation.
+- Test the signed release APK on target Android versions and devices before wider distribution.

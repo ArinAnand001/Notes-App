@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import com.anand.notes.data.NoteEntity
+import com.anand.notes.data.NoteSyncMerger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MultipartBody
@@ -134,13 +135,20 @@ object DriveBackupClient {
                 val item = notes.optJSONObject(i) ?: continue
                 val id = item.optString("id")
                 if (id.isBlank()) continue
+                val updatedAt = item.optLong("updatedAt")
+                val isDeleted = item.optBoolean("isDeleted", false)
+                val deletedAt = item.optLong("deletedAt").takeIf { it > 0L }
+                    ?: if (isDeleted) updatedAt else 0L
                 add(NoteEntity(
                     id = id,
                     title = item.optString("title"),
                     content = item.optString("content"),
                     createdAt = item.optLong("createdAt"),
-                    updatedAt = item.optLong("updatedAt"),
-                    isDeleted = item.optBoolean("isDeleted", false), deletedAt = item.optLong("deletedAt", 0), isArchived = item.optBoolean("isArchived", false),
+                    updatedAt = updatedAt,
+                    isDeleted = isDeleted,
+                    deletedAt = deletedAt,
+                    isArchived = item.optBoolean("isArchived", false),
+                    isPermanentlyDeleted = item.optBoolean("isPermanentlyDeleted", false),
                     isPinned = item.optBoolean("isPinned", false),
                     isStarred = item.optBoolean("isStarred", false),
                     category = item.optString("category", "General"),
@@ -177,6 +185,10 @@ object DriveBackupClient {
                 val item = notes.optJSONObject(i) ?: continue
                 val id = item.optString("id")
                 if (id.isBlank()) continue
+                val updatedAt = item.optLong("updatedAt")
+                val isDeleted = item.optBoolean("isDeleted", false)
+                val deletedAt = item.optLong("deletedAt").takeIf { it > 0L }
+                    ?: if (isDeleted) updatedAt else 0L
 
                 val restoredUris = JSONArray()
                 val imageFiles = item.optJSONArray("imageFiles") ?: JSONArray()
@@ -221,8 +233,11 @@ object DriveBackupClient {
                     title = item.optString("title"),
                     content = item.optString("content"),
                     createdAt = item.optLong("createdAt"),
-                    updatedAt = item.optLong("updatedAt"),
-                    isDeleted = item.optBoolean("isDeleted", false),
+                    updatedAt = updatedAt,
+                    isDeleted = isDeleted,
+                    deletedAt = deletedAt,
+                    isArchived = item.optBoolean("isArchived", false),
+                    isPermanentlyDeleted = item.optBoolean("isPermanentlyDeleted", false),
                     isPinned = item.optBoolean("isPinned", false),
                     isStarred = item.optBoolean("isStarred", false),
                     category = item.optString("category", "General"),
@@ -277,7 +292,10 @@ object DriveBackupClient {
                         .put("content", note.content)
                         .put("createdAt", note.createdAt)
                         .put("updatedAt", note.updatedAt)
-                        .put("isDeleted", note.isDeleted).put("deletedAt", note.deletedAt).put("isArchived", note.isArchived)
+                        .put("isDeleted", note.isDeleted)
+                        .put("deletedAt", note.deletedAt)
+                        .put("isArchived", note.isArchived)
+                        .put("isPermanentlyDeleted", note.isPermanentlyDeleted)
                         .put("isPinned", note.isPinned)
                         .put("isStarred", note.isStarred)
                         .put("category", note.category)
@@ -285,7 +303,7 @@ object DriveBackupClient {
                 }
 
                 val manifest = JSONObject()
-                    .put("schemaVersion", 3)
+                    .put("schemaVersion", 4)
                     .put("app", "MyNotes")
                     .put("exportedAt", System.currentTimeMillis())
                     .put("notes", noteArray)
@@ -313,26 +331,11 @@ object DriveBackupClient {
         local: List<NoteEntity>,
         remote: List<NoteEntity>,
         remoteSupportsPhotoAttachments: Boolean
-    ): List<NoteEntity> {
-        val merged = LinkedHashMap<String, NoteEntity>()
-        remote.forEach { merged[it.id] = it }
-
-        local.forEach { localNote ->
-            val remoteNote = merged[localNote.id]
-            if (remoteNote == null || localNote.updatedAt >= remoteNote.updatedAt) {
-                merged[localNote.id] = localNote
-            } else if (
-                !remoteSupportsPhotoAttachments &&
-                parseImageUris(remoteNote.imageUris).isEmpty() &&
-                parseImageUris(localNote.imageUris).isNotEmpty()
-            ) {
-                // Old backups omitted images, so they must not erase photo attachments on this device.
-                merged[localNote.id] = remoteNote.copy(imageUris = localNote.imageUris)
-            }
-        }
-
-        return merged.values.sortedByDescending { it.updatedAt }
-    }
+    ): List<NoteEntity> = NoteSyncMerger.merge(
+        local = local,
+        remote = remote,
+        remoteSupportsPhotoAttachments = remoteSupportsPhotoAttachments
+    )
 
     private fun parseImageUris(value: String): List<String> = runCatching {
         val array = JSONArray(value)

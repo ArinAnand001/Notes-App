@@ -1,42 +1,44 @@
-# My Notes — architecture
+# My Notes — architecture and data flow
 
-## Current baseline
+## Components
 
 - Android UI: Jetpack Compose.
-- Local persistence: Room / SQLite.
-- Google identity: Credential Manager.
-- Google API authorization: Google Identity Services AuthorizationClient.
-- Cloud storage: Drive API v3 appDataFolder using the narrow \`drive.appdata\` scope.
-- Network: HTTPS requests to Drive API.
-- Build: Gradle + GitHub Actions.
+- Local persistence: Room/SQLite, database file `arins_notes.db` in the app-private sandbox.
+- Identity: Credential Manager obtains a Google ID token; the app exchanges it with Supabase Auth.
+- Session protection: AES-GCM encrypted Supabase session blob; encryption key in Android Keystore.
+- Drive authorization: Google Identity Services AuthorizationClient; the `drive.appdata` scope is requested only when the user starts a backup.
+- Backup: Drive API v3 application-specific `appDataFolder`; versioned ZIP containing note JSON and photo bytes.
+- App updates: Supabase Storage public `app-updates` bucket containing the APK and `version.json`.
+- Build: Gradle, JUnit unit tests and GitHub Actions signed release APK workflow.
 
-## Authentication and authorization are separate
+## Data ownership and storage
 
-Credential Manager signs the user in and returns identity information. Drive permission is requested separately, only when the user initiates a backup. A Google ID token itself does not grant Drive access.
+Room is the source of truth for on-device notes. Note contents are not sent to Supabase. Supabase Auth handles Google identity/session issuance; Supabase Storage hosts update binaries only. A Drive backup is created or merged only after the user taps the backup action and grants the requested Drive app-data permission.
 
-The Drive OAuth access token is short-lived and used only for the current backup operation. The app does not persist access or refresh tokens.
+Photo selections are stored as URI references with persisted read permission. When a backup is created, the app reads those photo bytes and puts them inside the ZIP. When restored, photo files are extracted into app-private storage and note records reference those local files.
 
-## Local notes
+## Authentication versus Drive authorisation
 
-Room is the local source of truth. Notes are stored on the device before a backup is attempted. A deleted note is represented as a tombstone (\`isDeleted\`) so a later backup can propagate the deletion to another device.
+Google sign-in and Google Drive permission are separate operations. The Google ID token is sent to Supabase Auth to establish the app identity. That sign-in alone does not grant Drive access. When the user initiates backup, Google Identity Services requests `https://www.googleapis.com/auth/drive.appdata` and returns a short-lived access token for the backup request. The app does not persist the Drive access token or a Drive refresh token.
 
-## Backup file
+## Backup merge policy
 
-The first implementation stores a JSON snapshot named \`arins_notes_backup.json\` in Drive's \`appDataFolder\`. This space is hidden from the regular Drive file browser and is only accessible to this app.
+- Records are merged by note ID and `updatedAt` (last-write-wins for ordinary edits).
+- Archived state, Trash timestamp and permanent-deletion state are stored in the backup manifest.
+- After seven days in Trash, note contents and photos are removed and a content-free deletion marker is retained so a stale Drive snapshot or another device cannot resurrect the note.
+- Permanent deletion markers take precedence over live copies.
+- Photo bytes are bundled in the ZIP. Older JSON-only backups are still read; local photos are preserved where possible during that migration.
 
-The snapshot includes a schema version and note IDs, text, timestamps and deletion state. On a manual backup, the app downloads the previous snapshot, merges records by note ID and latest edit timestamp, then uploads the result.
+## Known limitations
 
-## Known limitations before production sync
+1. Backup is manual; there is no live or scheduled sync.
+2. Last-write-wins is not a full conflict-resolution protocol for simultaneous edits to the same note on multiple devices.
+3. Local notes are not partitioned into separate profiles by Google account. On a shared device, signing in with another account does not hide the existing local notes; use a device-level profile or clear app data before handing the device to another person.
+4. Custom category-name preferences are local to the device; the category strings attached to individual notes are included in backup.
+5. Room data and Drive ZIP backups are not application-level encrypted. The PIN is a local app lock, not encryption at rest.
 
-1. Backup is manually triggered; background scheduling is not implemented.
-2. Last-write-wins by timestamp is a simple merge policy. A concurrent edit race can still overwrite one device's snapshot. Add per-note versions, a durable change log and conflict copies before relying on simultaneous multi-device editing.
-3. Add retry/backoff, resumable upload, checksum validation and recovery for interrupted requests.
-4. Add backup format migrations and tests for malformed/older snapshots.
-5. Define account-switch and sign-out handling for pending offline changes.
+## Security boundaries
 
-## Security
-
-- No backend client secret is embedded in the APK.
-- Drive access is limited to \`drive.appdata\`.
-- The app requests the Drive scope only when the user selects backup.
-- Keep signing keys and OAuth secrets out of Git.
+- No Google OAuth client secret, Supabase secret key, Drive access token or app signing key belongs in the APK or Git repository.
+- The Supabase publishable key embedded in the app is a client-side public key; write-capable Supabase secrets remain in GitHub Actions/Supabase configuration.
+- Keep the GitHub repository private while maintaining the app's signing and release pipeline.
