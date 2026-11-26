@@ -176,7 +176,7 @@ private fun categoryAccent(category: String): Color = when (category) {
     "Important" -> Color(0xFFF18B9B)
     else -> Color(0xFF62CBB7)
 }
-private val NoteCategories = listOf("General", "Personal", "Work", "Ideas", "Important")
+private val NoteCategories = listOf("Home", "Work", "General", "Personal", "Ideas", "Important")
 private enum class MainTab { CATEGORIES, SEARCH, STARRED, ARCHIVE, SETTINGS }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -188,6 +188,7 @@ fun NotesScreen(
     onGoogleSignIn: () -> Unit,
     onGoogleSignOut: () -> Unit,
     onDriveBackup: () -> Unit,
+    onAutoDriveSync: () -> Unit,
     pinEnabled: Boolean,
     onPinSet: (String) -> Unit,
     onPinClear: () -> Unit,
@@ -565,7 +566,7 @@ fun NotesScreen(
             onSave = { title, body, category, photoUris, pinned ->
                 viewModel.saveNote(
                     editingNote, title, body, category, photoUris, pinned,
-                    onSaved = { if (user != null) onDriveBackup() }
+                    onSaved = { if (user != null) onAutoDriveSync() }
                 )
                 editorOpen = false
             }
@@ -694,26 +695,6 @@ private fun NoteCard(
     ) {
         Column(Modifier.padding(12.dp)) {
             val photos = decodePhotoUris(note.imageUris)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = categoryColor.copy(alpha = if (darkTheme) 0.20f else 0.15f),
-                    shape = RoundedCornerShape(50)) {
-                    Text(note.category.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                        color = if (darkTheme) categoryColor else categoryColor.copy(
-                            red = (categoryColor.red * 0.78f).coerceIn(0f, 1f),
-                            green = (categoryColor.green * 0.78f).coerceIn(0f, 1f),
-                            blue = (categoryColor.blue * 0.78f).coerceIn(0f, 1f)),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold, letterSpacing = 0.45.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                if (note.isPinned) Icon(Icons.Default.Bookmarks, "Pinned", tint = categoryColor,
-                    modifier = Modifier.size(17.dp))
-                if (note.isStarred) {
-                    Spacer(Modifier.width(5.dp))
-                    Icon(Icons.Default.Star, "Starred", tint = Color(0xFFE7B957),
-                        modifier = Modifier.size(17.dp))
-                }
-            }
             if (photos.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 NotePhoto(photos.first(), Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)))
@@ -736,7 +717,7 @@ private fun NoteCard(
             }
             Spacer(Modifier.height(11.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)),
+                Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(note.updatedAt)),
                     color = Color(0xFF99918A), style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f))
                 IconButton(onClick = onPin, modifier = Modifier.size(30.dp)) {
@@ -804,7 +785,7 @@ private fun NoteEditorDialog(
     val toolbar = Color(0xFF17131B)
     var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
     var body by remember(note?.id) { mutableStateOf(TextFieldValue(note?.content.orEmpty())) }
-    var category by remember(note?.id) { mutableStateOf(note?.category ?: "General") }
+    var category by remember(note?.id) { mutableStateOf(note?.category ?: "Home") }
     var photos by remember(note?.id, initialPhotos) { mutableStateOf(initialPhotos) }
     var categoryMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
@@ -945,8 +926,7 @@ private fun NoteEditorDialog(
                         TextButton(onClick = { categoryMenu = true }) {
                             Icon(Icons.Default.Category, null, tint = mutedInk, modifier = Modifier.size(18.dp))
                             Text(" " + category, color = mutedInk, maxLines = 1)
-                            Icon(Icons.Default.ArrowBack, null, tint = mutedInk,
-                                modifier = Modifier.size(14.dp))
+                            Text("⌄", color = mutedInk, fontSize = 18.sp)
                         }
                         DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
                             categories.forEach { item ->
@@ -1317,7 +1297,7 @@ private fun SettingsScreen(
         }
         item {
             SettingsSection("APPEARANCE", darkTheme) {
-                SettingsSwitchRow(Icons.Default.Settings, "Dark theme",
+                SettingsSwitchRow(Icons.Default.Settings, "Midnight Plum · Black theme",
                     if (darkTheme) "Switch to light appearance" else "Switch to dark appearance",
                     darkTheme, onDarkThemeChange)
             }
