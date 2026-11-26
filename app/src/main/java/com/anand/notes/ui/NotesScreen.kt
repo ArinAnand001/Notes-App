@@ -4,10 +4,16 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.speech.RecognizerIntent
+import android.graphics.Canvas as NativeCanvas
+import android.graphics.Paint as NativePaint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,6 +57,23 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.FormatStrikethrough
+import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
@@ -85,6 +108,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -106,7 +136,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.net.URL
 
-private val AppBackground = Color(0xFF100B13)
+private val AppBackground = Color(0xFF09090C)
 private val CardBackground = Color(0xFF211824)
 private val CardBorder = Color(0xFF38283F)
 private val Accent = Color(0xFFB18AC8)
@@ -146,7 +176,7 @@ private fun categoryAccent(category: String): Color = when (category) {
     "Important" -> Color(0xFFF18B9B)
     else -> Color(0xFF62CBB7)
 }
-private val NoteCategories = listOf("General", "Personal", "Work", "Ideas", "Important")
+private val NoteCategories = listOf("Home", "Work", "General", "Personal", "Ideas", "Important")
 private enum class MainTab { CATEGORIES, SEARCH, STARRED, ARCHIVE, SETTINGS }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,6 +188,7 @@ fun NotesScreen(
     onGoogleSignIn: () -> Unit,
     onGoogleSignOut: () -> Unit,
     onDriveBackup: () -> Unit,
+    onAutoDriveSync: () -> Unit,
     pinEnabled: Boolean,
     onPinSet: (String) -> Unit,
     onPinClear: () -> Unit,
@@ -177,6 +208,7 @@ fun NotesScreen(
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     var editorOpen by remember { mutableStateOf(false) }
+    var calendarOpen by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<NoteEntity?>(null) }
     var pendingPhotos by remember { mutableStateOf(emptyList<String>()) }
     var categoryDialogOpen by remember { mutableStateOf(false) }
@@ -264,6 +296,9 @@ fun NotesScreen(
                     },
                     actions = {
                         if (selectedTab != MainTab.SETTINGS) {
+                            IconButton(onClick = { calendarOpen = true }) {
+                                Icon(Icons.Default.CalendarMonth, "Calendar")
+                            }
                             IconButton(onClick = { selectedTab = MainTab.ARCHIVE; trashMode = false }) { Icon(Icons.Default.Archive, "Archive folder") }
                             IconButton(onClick = { showInfo = true }) { Icon(Icons.Default.Notifications, "App information and updates") }
                             ProfileAvatar(user = user, darkTheme = darkTheme,
@@ -529,7 +564,10 @@ fun NotesScreen(
             },
             onDismiss = { editorOpen = false; onPickingMediaChange(false) },
             onSave = { title, body, category, photoUris, pinned ->
-                viewModel.saveNote(editingNote, title, body, category, photoUris, pinned)
+                viewModel.saveNote(
+                    editingNote, title, body, category, photoUris, pinned,
+                    onSaved = { if (user != null) onAutoDriveSync() }
+                )
                 editorOpen = false
             }
         )
@@ -539,6 +577,19 @@ fun NotesScreen(
         AlertDialog(containerColor = Color(0xFFF7F4F8), titleContentColor = Color(0xFF17131A), textContentColor = Color(0xFF17131A), onDismissRequest = { deleteTarget = null }, title = { Text(if (trashMode) "Delete permanently?" else "Move to Trash?") }, text = { Text(if (trashMode) "This note will be permanently deleted." else "This note will stay in Trash for 7 days before permanent deletion.") }, confirmButton = { TextButton(onClick = { if (trashMode) viewModel.permanentlyDelete(target) else viewModel.moveToTrash(target); deleteTarget = null }) { Text(if (trashMode) "Delete" else "Move to Trash") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
     }
     if (showInfo) AlertDialog(onDismissRequest = { showInfo = false }, title = { Text("My Notes") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Created by Arin Anand", fontWeight = FontWeight.Bold); Text("ABOUT THE APP"); Text("A personal space to capture ideas, organise thoughts and keep important information."); Text("HOW TO USE"); Text("Tap + to create notes, add photos and choose categories. Pin or star important notes, search from Search, archive notes to keep them out of the main list. Deleted notes remain in Trash for 7 days."); Text("FEATURES"); Text("Photo attachments · Custom categories · Pin and Star · Search · Archive · 7-day Trash · Google Drive backup · App lock · Themes"); Text("APP UPDATES"); Text("Installed version: " + BuildConfig.VERSION_NAME + ". Use Check for updates in Settings to get the latest version.") } }, confirmButton = { TextButton(onClick = { showInfo = false; onCheckUpdates() }) { Text("Check updates") } }, dismissButton = { TextButton(onClick = { showInfo = false }) { Text("Close") } })
+    if (calendarOpen) {
+        CalendarDialog(
+            notes = notes,
+            darkTheme = darkTheme,
+            onDismiss = { calendarOpen = false },
+            onOpenNote = { note ->
+                calendarOpen = false
+                editingNote = note
+                pendingPhotos = decodePhotoUris(note.imageUris)
+                editorOpen = true
+            }
+        )
+    }
 }
 
 private fun starredLabel(count: Int) = count.toString() + " starred notes"
@@ -633,7 +684,7 @@ private fun NoteCard(
     onPin: () -> Unit,
     onArchive: () -> Unit = {}, archiveLabel: String = "Archive"
 ) {
-    val noteTint = categoryTint(note.category, darkTheme)
+    val noteTint = Color(0xFFFFF2D5)
     val categoryColor = categoryAccent(note.category)
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
@@ -644,26 +695,6 @@ private fun NoteCard(
     ) {
         Column(Modifier.padding(12.dp)) {
             val photos = decodePhotoUris(note.imageUris)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = categoryColor.copy(alpha = if (darkTheme) 0.20f else 0.15f),
-                    shape = RoundedCornerShape(50)) {
-                    Text(note.category.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                        color = if (darkTheme) categoryColor else categoryColor.copy(
-                            red = (categoryColor.red * 0.78f).coerceIn(0f, 1f),
-                            green = (categoryColor.green * 0.78f).coerceIn(0f, 1f),
-                            blue = (categoryColor.blue * 0.78f).coerceIn(0f, 1f)),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold, letterSpacing = 0.45.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                if (note.isPinned) Icon(Icons.Default.Bookmarks, "Pinned", tint = categoryColor,
-                    modifier = Modifier.size(17.dp))
-                if (note.isStarred) {
-                    Spacer(Modifier.width(5.dp))
-                    Icon(Icons.Default.Star, "Starred", tint = Color(0xFFE7B957),
-                        modifier = Modifier.size(17.dp))
-                }
-            }
             if (photos.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 NotePhoto(photos.first(), Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)))
@@ -674,20 +705,20 @@ private fun NoteCard(
                 }
             }
             Spacer(Modifier.height(11.dp))
-            Text(note.title.ifBlank { "Untitled note" }, color = primaryText(darkTheme),
+            Text(note.title.ifBlank { "Untitled note" }, color = Color(0xFF1C1720),
                 fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note.content.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(note.content,
-                    color = if (darkTheme) Color(0xFFD0D5E2) else Color(0xFF596176),
+                    color = Color(0xFF5E5860),
                     maxLines = 5, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, lineHeight = 19.sp)
             }
             Spacer(Modifier.height(11.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(note.updatedAt)),
-                    color = secondaryText(darkTheme), style = MaterialTheme.typography.labelSmall,
+                Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(note.updatedAt)),
+                    color = Color(0xFF99918A), style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f))
                 IconButton(onClick = onPin, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.Bookmarks, if (note.isPinned) "Unpin note" else "Pin note",
@@ -747,72 +778,194 @@ private fun NoteEditorDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, List<String>, Boolean) -> Unit
 ) {
+    val context = LocalContext.current
+    val paper = if (darkTheme) Color(0xFFFFF2D5) else Color(0xFFFFFBF3)
+    val ink = Color(0xFF1A1420)
+    val mutedInk = Color(0xFF706975)
+    val toolbar = Color(0xFF17131B)
     var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
-    var content by remember(note?.id) { mutableStateOf(note?.content.orEmpty()) }
-    var category by remember(note?.id) { mutableStateOf(note?.category ?: "General") }
+    var body by remember(note?.id) { mutableStateOf(TextFieldValue(note?.content.orEmpty())) }
+    var category by remember(note?.id) { mutableStateOf(note?.category ?: "Home") }
     var photos by remember(note?.id, initialPhotos) { mutableStateOf(initialPhotos) }
     var categoryMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    var formatMenu by remember { mutableStateOf(false) }
+    var emojiMenu by remember { mutableStateOf(false) }
+    var drawDialogOpen by remember { mutableStateOf(false) }
     var pinned by remember(note?.id) { mutableStateOf(note?.isPinned ?: false) }
+    val undoHistory = remember(note?.id) { mutableStateListOf<String>() }
+    val redoHistory = remember(note?.id) { mutableStateListOf<String>() }
+
+    fun rememberCurrentText() {
+        undoHistory.add(body.text)
+        if (undoHistory.size > 60) undoHistory.removeAt(0)
+        redoHistory.clear()
+    }
+
+    fun insertAtCursor(value: String) {
+        val start = body.selection.min.coerceIn(0, body.text.length)
+        val end = body.selection.max.coerceIn(start, body.text.length)
+        val next = body.text.replaceRange(start, end, value)
+        rememberCurrentText()
+        body = TextFieldValue(next, TextRange(start + value.length))
+    }
+
+    fun insertLinePrefix(prefix: String) {
+        val cursor = body.selection.start.coerceIn(0, body.text.length)
+        val lineStart = body.text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)) + 1
+        val next = body.text.substring(0, lineStart) + prefix + body.text.substring(lineStart)
+        rememberCurrentText()
+        body = TextFieldValue(next, TextRange(cursor + prefix.length))
+    }
+
+    fun wrapSelection(before: String, after: String) {
+        val start = body.selection.min.coerceIn(0, body.text.length)
+        val end = body.selection.max.coerceIn(start, body.text.length)
+        val selected = body.text.substring(start, end)
+        val replacement = before + selected + after
+        val next = body.text.replaceRange(start, end, replacement)
+        rememberCurrentText()
+        val caret = if (selected.isEmpty()) start + before.length
+            else start + replacement.length
+        body = TextFieldValue(next, TextRange(caret))
+    }
+
+    fun undo() {
+        if (undoHistory.isNotEmpty()) {
+            redoHistory.add(body.text)
+            val previous = undoHistory.removeAt(undoHistory.lastIndex)
+            body = TextFieldValue(previous, TextRange(previous.length))
+        }
+    }
+
+    fun redo() {
+        if (redoHistory.isNotEmpty()) {
+            undoHistory.add(body.text)
+            val next = redoHistory.removeAt(redoHistory.lastIndex)
+            body = TextFieldValue(next, TextRange(next.length))
+        }
+    }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()?.trim().orEmpty()
+        if (result.resultCode == android.app.Activity.RESULT_OK && spoken.isNotBlank()) {
+            insertAtCursor((if (body.text.isNotBlank()) " " else "") + spoken)
+        }
+    }
+
+    val dateTime = remember(note?.updatedAt) {
+        val timestamp = note?.updatedAt ?: System.currentTimeMillis()
+        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(timestamp)) + ", " +
+            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(timestamp))
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.90f),
-            shape = RoundedCornerShape(28.dp), color = cardBackground(darkTheme),
-            border = BorderStroke(1.dp, borderColor(darkTheme))
+            Modifier.fillMaxWidth(0.97f).fillMaxHeight(0.94f),
+            shape = RoundedCornerShape(24.dp),
+            color = paper,
+            border = BorderStroke(1.dp, Color(0xFFE6DABF))
         ) {
-            Column(Modifier.fillMaxSize().padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
-                    Text(if (note == null) "New note" else "Edit note",
-                        color = primaryText(darkTheme), fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { onSave(title, content, category, photos, true) }) {
-                        Text("Pin", color = Accent)
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { onSave(title, body.text, category, photos, pinned) }) {
+                        Icon(Icons.Default.Check, "Save note", tint = ink)
+                    }
+                    IconButton(onClick = { undo() }, enabled = undoHistory.isNotEmpty()) {
+                        Icon(Icons.Default.Undo, "Undo", tint = if (undoHistory.isNotEmpty()) ink else mutedInk.copy(alpha = 0.35f))
+                    }
+                    IconButton(onClick = { redo() }, enabled = redoHistory.isNotEmpty()) {
+                        Icon(Icons.Default.Redo, "Redo", tint = if (redoHistory.isNotEmpty()) ink else mutedInk.copy(alpha = 0.35f))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = {
+                        val shareText = (title + "\n\n" + body.text).trim()
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Share note"))
+                    }) {
+                        Icon(Icons.Default.Share, "Share note", tint = ink)
+                    }
+                    Box {
+                        IconButton(onClick = { moreMenu = true }) {
+                            Icon(Icons.Default.MoreVert, "More options", tint = ink)
+                        }
+                        DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (pinned) "Unpin note" else "Pin note") },
+                                onClick = { pinned = !pinned; moreMenu = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Remove all photos") },
+                                enabled = photos.isNotEmpty(),
+                                onClick = { photos = emptyList(); moreMenu = false }
+                            )
+                            DropdownMenuItem(text = { Text("Close editor") }, onClick = {
+                                moreMenu = false
+                                onDismiss()
+                            })
+                        }
                     }
                 }
-                OutlinedTextField(value = title, onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (darkTheme) Color.White else Color(0xFF211B24)),
-                    colors = TextFieldDefaults.colors(
-                        focusedTextColor = primaryText(darkTheme),
-                        unfocusedTextColor = primaryText(darkTheme),
-                        focusedContainerColor = if (darkTheme) Color(0xFF121725) else Color(0xFFF7F8FC),
-                        unfocusedContainerColor = if (darkTheme) Color(0xFF121725) else Color(0xFFF7F8FC),
-                        focusedIndicatorColor = accentColor(darkTheme),
-                        unfocusedIndicatorColor = borderColor(darkTheme),
-                        focusedPlaceholderColor = secondaryText(darkTheme),
-                        unfocusedPlaceholderColor = secondaryText(darkTheme),
-                        cursorColor = accentColor(darkTheme)
-                    ), placeholder = { Text("Title") })
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("CATEGORY", color = secondaryText(darkTheme),
-                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 3.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(dateTime, color = mutedInk, style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f))
                     Box {
                         TextButton(onClick = { categoryMenu = true }) {
-                            Text(category, color = accentColor(darkTheme), fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Default.Category, null, tint = mutedInk, modifier = Modifier.size(18.dp))
+                            Text(" " + category, color = mutedInk, maxLines = 1)
+                            Text("⌄", color = mutedInk, fontSize = 18.sp)
                         }
                         DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
                             categories.forEach { item ->
                                 DropdownMenuItem(text = { Text(item) }, onClick = {
-                                    category = item; categoryMenu = false
+                                    category = item
+                                    categoryMenu = false
                                 })
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onPickPhotos, enabled = photos.size < 10) {
-                        Icon(Icons.Default.ImageIcon, null, tint = accentColor(darkTheme))
-                        Text(" Add photos", color = accentColor(darkTheme))
-                    }
                 }
+
+                BasicTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                        color = ink, fontWeight = FontWeight.Bold, fontSize = 27.sp
+                    ),
+                    decorationBox = { inner ->
+                        Box {
+                            if (title.isBlank()) Text("Title", color = mutedInk.copy(alpha = 0.55f),
+                                style = MaterialTheme.typography.headlineSmall)
+                            inner()
+                        }
+                    }
+                )
+
                 if (photos.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
                         listItems(photos) { uri ->
                             Box {
-                                NotePhoto(uri, Modifier.size(112.dp, 96.dp).clip(RoundedCornerShape(12.dp)))
+                                NotePhoto(uri, Modifier.size(118.dp, 104.dp).clip(RoundedCornerShape(12.dp)))
                                 Surface(
-                                    color = Color(0xCC150D19), shape = CircleShape,
+                                    color = Color(0xCC17131B), shape = CircleShape,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
                                         .size(25.dp).clickable { photos = photos - uri }
                                 ) {
@@ -824,27 +977,212 @@ private fun NoteEditorDialog(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
-                OutlinedTextField(
-                    value = content, onValueChange = { content = it },
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (darkTheme) Color.White else Color(0xFF211B24)),
-                    colors = TextFieldDefaults.colors(
-                        focusedTextColor = primaryText(darkTheme),
-                        unfocusedTextColor = primaryText(darkTheme),
-                        focusedContainerColor = if (darkTheme) Color(0xFF121725) else Color(0xFFF7F8FC),
-                        unfocusedContainerColor = if (darkTheme) Color(0xFF121725) else Color(0xFFF7F8FC),
-                        focusedIndicatorColor = accentColor(darkTheme),
-                        unfocusedIndicatorColor = borderColor(darkTheme),
-                        focusedPlaceholderColor = secondaryText(darkTheme),
-                        unfocusedPlaceholderColor = secondaryText(darkTheme),
-                        cursorColor = accentColor(darkTheme)
-                    ),
-                    placeholder = { Text("Write something...") }, minLines = 8
+
+                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    BasicTextField(
+                        value = body,
+                        onValueChange = { next ->
+                            if (next.text != body.text) {
+                                undoHistory.add(body.text)
+                                if (undoHistory.size > 60) undoHistory.removeAt(0)
+                                redoHistory.clear()
+                            }
+                            body = next
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = ink, fontSize = 19.sp, lineHeight = 29.sp
+                        ),
+                        decorationBox = { inner ->
+                            Box(Modifier.fillMaxSize()) {
+                                if (body.text.isBlank()) {
+                                    Text("Note here", color = mutedInk.copy(alpha = 0.42f),
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp))
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                }
+
+                if (formatMenu) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        EditorFormatButton(Icons.Default.FormatBold, "Bold") { wrapSelection("**", "**"); formatMenu = false }
+                        EditorFormatButton(Icons.Default.FormatItalic, "Italic") { wrapSelection("_", "_"); formatMenu = false }
+                        EditorFormatButton(Icons.Default.FormatUnderlined, "Underline") { wrapSelection("__", "__"); formatMenu = false }
+                        EditorFormatButton(Icons.Default.FormatStrikethrough, "Strikethrough") { wrapSelection("~~", "~~"); formatMenu = false }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    color = toolbar,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, Color(0xFF382A42))
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box {
+                            EditorToolButton(Icons.Default.TextFields, "Text formatting") { formatMenu = !formatMenu }
+                        }
+                        EditorToolButton(Icons.Default.CheckBox, "Checklist") { insertLinePrefix("☐ ") }
+                        EditorToolButton(Icons.Default.Mic, "Voice input") {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your note")
+                            }
+                            runCatching { speechLauncher.launch(intent) }
+                        }
+                        EditorToolButton(Icons.Default.Brush, "Drawing") { drawDialogOpen = true }
+                        EditorToolButton(Icons.Default.ImageIcon, "Add photos") { if (photos.size < 10) onPickPhotos() }
+                        Box {
+                            EditorToolButton(Icons.Default.EmojiEmotions, "Emoji") { emojiMenu = true }
+                            DropdownMenu(expanded = emojiMenu, onDismissRequest = { emojiMenu = false }) {
+                                listOf("😀", "✨", "🔥", "❤️", "✅", "📌", "💡", "🚀", "⭐", "🎯").forEach { emoji ->
+                                    DropdownMenuItem(text = { Text(emoji, fontSize = 20.sp) }, onClick = {
+                                        insertAtCursor(emoji)
+                                        emojiMenu = false
+                                    })
+                                }
+                            }
+                        }
+                        EditorToolButton(Icons.Default.FormatListBulleted, "Bullet points") { insertLinePrefix("• ") }
+                        EditorToolButton(Icons.Default.FormatListNumbered, "Numbered list") { insertLinePrefix("1. ") }
+                    }
+                }
+                Text(
+                    photos.size.toString() + "/10 photos attached",
+                    color = mutedInk.copy(alpha = 0.75f),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.align(Alignment.End).padding(end = 18.dp, bottom = 7.dp)
                 )
-                Text(photos.size.toString() + "/10 photos attached", color = Muted,
-                    style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+
+    if (drawDialogOpen) {
+        DrawPadDialog(
+            onDismiss = { drawDialogOpen = false },
+            onSave = { uri ->
+                if (photos.size < 10) photos = (photos + uri).distinct().take(10)
+                drawDialogOpen = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun EditorToolButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(43.dp)) {
+        Icon(icon, contentDescription = description, tint = Color(0xFFF7F1FA),
+            modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun EditorFormatButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Surface(
+        color = Color(0xFFE8DCEB),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.size(42.dp).clickable(onClick = onClick)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, description, tint = Color(0xFF25182B))
+        }
+    }
+}
+
+@Composable
+private fun DrawPadDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val context = LocalContext.current
+    var strokes by remember { mutableStateOf(listOf<List<Offset>>()) }
+    var activeStroke by remember { mutableStateOf(emptyList<Offset>()) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.82f),
+            color = Color(0xFFFFF8E9),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Drawing", Modifier.weight(1f), color = Color(0xFF1B1420),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { strokes = emptyList(); activeStroke = emptyList() }) {
+                        Text("Clear", color = Color(0xFF5C4169))
+                    }
+                    TextButton(onClick = onDismiss) { Text("Cancel", color = Color(0xFF5C4169)) }
+                }
+                Canvas(
+                    Modifier.fillMaxWidth().weight(1f).padding(4.dp)
+                        .background(Color.White, RoundedCornerShape(12.dp))
+                        .onSizeChanged { canvasSize = it }
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { point -> activeStroke = listOf(point) },
+                                onDrag = { change, _ ->
+                                    activeStroke = activeStroke + change.position
+                                    change.consume()
+                                },
+                                onDragEnd = {
+                                    if (activeStroke.isNotEmpty()) strokes = strokes + listOf(activeStroke)
+                                    activeStroke = emptyList()
+                                },
+                                onDragCancel = { activeStroke = emptyList() }
+                            )
+                        }
+                ) {
+                    (strokes + listOf(activeStroke)).forEach { stroke ->
+                        if (stroke.size == 1) {
+                            drawCircle(Color(0xFF17131B), radius = 4.dp.toPx(), center = stroke.first())
+                        } else {
+                            stroke.zipWithNext().forEach { (start, end) ->
+                                drawLine(Color(0xFF17131B), start, end, strokeWidth = 5.dp.toPx(),
+                                    cap = StrokeCap.Round)
+                            }
+                        }
+                    }
+                }
+                Button(
+                    onClick = {
+                        val bitmap = Bitmap.createBitmap(1080, 1400, Bitmap.Config.ARGB_8888)
+                        val native = NativeCanvas(bitmap)
+                        native.drawColor(android.graphics.Color.WHITE)
+                        val sx = bitmap.width.toFloat() / canvasSize.width.coerceAtLeast(1)
+                        val sy = bitmap.height.toFloat() / canvasSize.height.coerceAtLeast(1)
+                        val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.rgb(23, 19, 27)
+                            style = NativePaint.Style.STROKE
+                            strokeWidth = 12f
+                            strokeCap = NativePaint.Cap.ROUND
+                            strokeJoin = NativePaint.Join.ROUND
+                        }
+                        (strokes + listOf(activeStroke)).forEach { stroke ->
+                            if (stroke.isNotEmpty()) {
+                                val path = android.graphics.Path()
+                                path.moveTo(stroke.first().x * sx, stroke.first().y * sy)
+                                stroke.drop(1).forEach { point -> path.lineTo(point.x * sx, point.y * sy) }
+                                if (stroke.size == 1) {
+                                    native.drawCircle(stroke.first().x * sx, stroke.first().y * sy, 7f, paint)
+                                } else native.drawPath(path, paint)
+                            }
+                        }
+                        val directory = java.io.File(context.filesDir, "note-drawings").apply { mkdirs() }
+                        val file = java.io.File(directory, "drawing-" + System.currentTimeMillis() + ".png")
+                        java.io.FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        bitmap.recycle()
+                        onSave(Uri.fromFile(file).toString())
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF24182B))
+                ) { Text("Add drawing", color = Color.White) }
             }
         }
     }
@@ -923,16 +1261,13 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("GOOGLE BACKUP", darkTheme) {
-                SettingsRow(Icons.Default.CloudUpload, "Google Drive backup",
-                    if (user == null) "Sign in to back up your notes" else "Connected as " + user.email,
-                    { if (user == null) onGoogleSignIn() else onDriveBackup() })
-                Divider(color = CardBorder)
-                SettingsRow(Icons.Default.Download, "Back up and merge",
-                    "Save a backup and merge notes from Drive",
+            SettingsSection("SYNC & BACKUP", darkTheme) {
+                SettingsRow(Icons.Default.CloudUpload, "Sync & Backup",
+                    if (user == null) "Sign in with Google to enable automatic Drive sync"
+                    else "Connected as " + user.email + " · Automatic sync is enabled",
                     { if (user == null) onGoogleSignIn() else onDriveBackup() })
                 Text(
-                    "Backups are stored in this app's private Google Drive app-data area, including attached photos. Photos are restored to this device when you merge a backup.",
+                    "Notes and attached photos sync to your private Google Drive app-data area after sign-in and whenever you save a note. Use this row to retry or sync now.",
                     color = Muted, style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)
                 )
@@ -962,7 +1297,7 @@ private fun SettingsScreen(
         }
         item {
             SettingsSection("APPEARANCE", darkTheme) {
-                SettingsSwitchRow(Icons.Default.Settings, "Dark theme",
+                SettingsSwitchRow(Icons.Default.Settings, "Midnight Plum · Black theme",
                     if (darkTheme) "Switch to light appearance" else "Switch to dark appearance",
                     darkTheme, onDarkThemeChange)
             }
@@ -979,7 +1314,7 @@ private fun SettingsScreen(
                     })
                 Divider(color = CardBorder)
                 SettingsRow(Icons.Default.HelpOutline, "Help", "Frequently asked questions and support", {
-                    informationDialog = "My Notes saves notes on this device. Sign in with Google and use Google Drive Backup in Settings to create or merge a private backup. App Lock uses a four-digit PIN protected by Android Keystore."
+                    informationDialog = "My Notes saves notes on this device. Sign in with Google to enable automatic Google Drive sync after sign-in and after each note save. App Lock uses a four-digit PIN protected by Android Keystore."
                 })
                 Divider(color = CardBorder)
                 SettingsRow(Icons.Default.Info, "About My Notes", "Version " + BuildConfig.VERSION_NAME, {

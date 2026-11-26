@@ -1,16 +1,17 @@
 # My Notes
 
-A native Android notes app built with Kotlin, Jetpack Compose and Room. The app is offline-first: note content is stored locally on the device, and Google Drive backup is started manually by the user.
+A native Android notes app built with Kotlin, Jetpack Compose and Room. The app is offline-first: note content is stored locally on the device, then synced to the signed-in user's Google Drive after separate Drive access is granted.
 
 ## Features
 
-- Create, edit, search and categorize notes.
+- Create, edit, search and categorize notes, with Home and Work shortcuts.
+- Monthly calendar for reviewing notes by last-updated date.
 - Add up to 10 photo attachments to a note.
 - Pin and star important notes.
 - Archive notes and restore them.
 - Move notes to Trash; Trash entries are retained for seven days, then converted to permanent deletion markers.
 - Google sign-in, optional four-digit app lock, auto-lock, screenshot blocking and light/dark appearance.
-- Manual Google Drive backup/merge, including attached photo bytes.
+- Google Drive backup/merge after Drive access is granted; automatic sync after sign-in and note saves while the app is active, including attached photo bytes.
 - In-app update check backed by a public Supabase Storage manifest and APK.
 
 ## Where data is stored
@@ -22,7 +23,7 @@ A native Android notes app built with Kotlin, Jetpack Compose and Room. The app 
 | Photos restored from Drive backup | App-private `files/drive_backup_photos` directory |
 | Google sign-in session | Encrypted locally with AES-GCM; its encryption key is held by Android Keystore |
 | PIN verifier and app preferences | Android SharedPreferences; the PIN verifier is HMAC-protected with an Android Keystore key |
-| User-controlled backup | The signed-in user's hidden Google Drive `appDataFolder`, only after the user starts Backup and merge |
+| User-controlled backup | The signed-in user's hidden Google Drive `appDataFolder`, after Google Drive access is granted through Sync & Backup |
 | Sign-in identity/session issuance | Supabase Auth, using Google as the identity provider |
 | App update APK and `version.json` | Public Supabase Storage bucket `app-updates` |
 | Source code and CI artifacts | Private GitHub repository and GitHub Actions artifact storage |
@@ -31,11 +32,12 @@ A native Android notes app built with Kotlin, Jetpack Compose and Room. The app 
 
 ## Backup and synchronisation behaviour
 
-- Notes remain local unless the user explicitly runs **Settings → Back up and merge**.
+- Notes remain local until Google Drive access has been granted. After a successful Google sign-in, the app requests the separate Drive app-data permission and runs an initial merge. If permission is declined, the user can retry from **Settings → Sync & Backup**.
+- Once permission is granted, the app syncs after note saves and when an authenticated session is restored at app startup. This is event-driven sync while the app is active, not continuous background sync.
 - Drive backup uses the narrow `https://www.googleapis.com/auth/drive.appdata` scope. Its application data folder is hidden from the normal Drive file list and is accessible to this app.
-- Backup is manual, not continuous. The app uses a last-write-wins merge for edits. Concurrent edits to the same note on different devices are not a conflict-proof collaboration system.
+- The app uses a last-write-wins merge for edits. Concurrent edits to the same note on different devices are not a conflict-proof collaboration system.
 - A permanent deletion is represented in the backup by a content-free ID marker, so an older backup cannot bring the note back. The note's title, body and photo references are removed from the local record when it is permanently deleted.
-- Each Google account has its own Drive app-data area. Use the same Google account on each device when you intend to share one backup. Local notes are device-local and are not isolated into separate on-device profiles when the signed-in Google account changes.
+- Each Google account has its own Drive app-data area. Use the same Google account on each device when you intend to share one backup. The app stores the last synced email and blocks automatic upload if a different Google account is later used on the same device. Local notes are still device-local and are not partitioned into separate on-device profiles.
 - Custom category names are stored locally. A note's category value is backed up, but the custom category list itself is not separately synced.
 
 ## Google Cloud and Supabase configuration

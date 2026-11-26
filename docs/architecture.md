@@ -6,14 +6,14 @@
 - Local persistence: Room/SQLite, database file `arins_notes.db` in the app-private sandbox.
 - Identity: Credential Manager obtains a Google ID token; the app exchanges it with Supabase Auth.
 - Session protection: AES-GCM encrypted Supabase session blob; encryption key in Android Keystore.
-- Drive authorization: Google Identity Services AuthorizationClient; the `drive.appdata` scope is requested only when the user starts a backup.
+- Drive authorization: Google Identity Services AuthorizationClient; after Google sign-in the app requests the separate `drive.appdata` scope, and the same authorization path is available from Sync & Backup.
 - Backup: Drive API v3 application-specific `appDataFolder`; versioned ZIP containing note JSON and photo bytes.
 - App updates: Supabase Storage public `app-updates` bucket containing the APK and `version.json`.
 - Build: Gradle, JUnit unit tests and GitHub Actions signed release APK workflow.
 
 ## Data ownership and storage
 
-Room is the source of truth for on-device notes. Note contents are not sent to Supabase. Supabase Auth handles Google identity/session issuance; Supabase Storage hosts update binaries only. A Drive backup is created or merged only after the user taps the backup action and grants the requested Drive app-data permission.
+Room is the source of truth for on-device notes. Note contents are not sent to Supabase. Supabase Auth handles Google identity/session issuance; Supabase Storage hosts update binaries only. After Google sign-in, the app requests separate Drive app-data permission and runs an initial merge when permission is available. Later note saves and restored authenticated sessions trigger event-driven sync.
 
 Photo selections are stored as URI references with persisted read permission. When a backup is created, the app reads those photo bytes and puts them inside the ZIP. When restored, photo files are extracted into app-private storage and note records reference those local files.
 
@@ -31,9 +31,9 @@ Google sign-in and Google Drive permission are separate operations. The Google I
 
 ## Known limitations
 
-1. Backup is manual; there is no live or scheduled sync.
+1. Sync is event-driven after sign-in/session restore and note saves while the app is active; there is no continuous or scheduled background sync.
 2. Last-write-wins is not a full conflict-resolution protocol for simultaneous edits to the same note on multiple devices.
-3. Local notes are not partitioned into separate profiles by Google account. On a shared device, signing in with another account does not hide the existing local notes; use a device-level profile or clear app data before handing the device to another person.
+3. Local notes are not partitioned into separate profiles by Google account. The app blocks automatic upload when the signed-in email changes from the last synced email, but existing local notes remain visible on the device. Use a device-level profile or clear app data before handing the device to another person.
 4. Custom category-name preferences are local to the device; the category strings attached to individual notes are included in backup.
 5. Room data and Drive ZIP backups are not application-level encrypted. The PIN is a local app lock, not encryption at rest.
 
