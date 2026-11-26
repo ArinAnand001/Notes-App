@@ -27,7 +27,7 @@ object AppUpdateManager {
         .build()
 
     suspend fun checkForUpdate(installedVersionCode: Int): AppUpdate? = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(MANIFEST_URL).get().build()
+        val request = Request.Builder().url("$MANIFEST_URL?nocache=${System.currentTimeMillis()}").header("Cache-Control", "no-cache, no-store").get().build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IllegalStateException("Update check failed (HTTP ${response.code}).")
             val json = JSONObject(response.body?.string() ?: throw IllegalStateException("Empty update manifest."))
