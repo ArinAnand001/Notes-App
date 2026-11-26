@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -139,7 +140,9 @@ import java.net.URL
 private val AppBackground = Color(0xFF09090C)
 private val CardBackground = Color(0xFF211824)
 private val CardBorder = Color(0xFF38283F)
-private val Accent = Color(0xFFB18AC8)
+private val Accent = Color(0xFF9565A8)
+private val MidnightPlum = Color(0xFF9565A8)
+private const val InlinePhotoMarker: Char = '\uFFFC'
 private val Gold = Color(0xFFD4B66A)
 private val Muted = Color(0xFFB4A8B9)
 
@@ -158,8 +161,7 @@ private fun primaryText(dark: Boolean) =
 private fun secondaryText(dark: Boolean) =
     if (dark) Muted else Color(0xFF72798E)
 
-private fun accentColor(dark: Boolean) =
-    if (dark) Accent else Color(0xFF6657D8)
+private fun accentColor(dark: Boolean) = MidnightPlum
 
 private fun categoryTint(category: String, dark: Boolean): Color = when (category) {
     "Personal" -> if (dark) Color(0xFF2D1E2C) else Color(0xFFFFEFF2)
@@ -576,7 +578,7 @@ fun NotesScreen(
         val target = deleteTarget!!
         AlertDialog(containerColor = Color(0xFFF7F4F8), titleContentColor = Color(0xFF17131A), textContentColor = Color(0xFF17131A), onDismissRequest = { deleteTarget = null }, title = { Text(if (trashMode) "Delete permanently?" else "Move to Trash?") }, text = { Text(if (trashMode) "This note will be permanently deleted." else "This note will stay in Trash for 7 days before permanent deletion.") }, confirmButton = { TextButton(onClick = { if (trashMode) viewModel.permanentlyDelete(target) else viewModel.moveToTrash(target); deleteTarget = null }) { Text(if (trashMode) "Delete" else "Move to Trash") } }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } })
     }
-    if (showInfo) AlertDialog(onDismissRequest = { showInfo = false }, title = { Text("My Notes") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Created by Arin Anand", fontWeight = FontWeight.Bold); Text("ABOUT THE APP"); Text("A personal space to capture ideas, organise thoughts and keep important information."); Text("HOW TO USE"); Text("Tap + to create notes, add photos and choose categories. Pin or star important notes, search from Search, archive notes to keep them out of the main list. Deleted notes remain in Trash for 7 days."); Text("FEATURES"); Text("Photo attachments · Custom categories · Pin and Star · Search · Archive · 7-day Trash · Google Drive backup · App lock · Themes"); Text("APP UPDATES"); Text("Installed version: " + BuildConfig.VERSION_NAME + ". Use Check for updates in Settings to get the latest version.") } }, confirmButton = { TextButton(onClick = { showInfo = false; onCheckUpdates() }) { Text("Check updates") } }, dismissButton = { TextButton(onClick = { showInfo = false }) { Text("Close") } })
+    if (showInfo) AlertDialog(onDismissRequest = { showInfo = false }, title = { Text("My Notes") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Created by Adon Mevix\n~ Developer Arin Anand", fontWeight = FontWeight.Bold); Text("ABOUT THE APP"); Text("A personal space to capture ideas, organise thoughts and keep important information."); Text("HOW TO USE"); Text("Tap + to create notes, add photos and choose categories. Pin or star important notes, search from Search, archive notes to keep them out of the main list. Deleted notes remain in Trash for 7 days."); Text("FEATURES"); Text("Photo attachments · Custom categories · Pin and Star · Search · Archive · 7-day Trash · Google Drive backup · App lock · Themes"); Text("APP UPDATES"); Text("Installed version: " + BuildConfig.VERSION_NAME + ". Use Check for updates in Settings to get the latest version.") } }, confirmButton = { TextButton(onClick = { showInfo = false; onCheckUpdates() }) { Text("Check updates") } }, dismissButton = { TextButton(onClick = { showInfo = false }) { Text("Close") } })
     if (calendarOpen) {
         CalendarDialog(
             notes = notes,
@@ -779,14 +781,15 @@ private fun NoteEditorDialog(
     onSave: (String, String, String, List<String>, Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    val paper = if (darkTheme) Color(0xFFFFF2D5) else Color(0xFFFFFBF3)
-    val ink = Color(0xFF1A1420)
-    val mutedInk = Color(0xFF706975)
-    val toolbar = Color(0xFF17131B)
+    val paper = screenBackground(darkTheme)
+    val ink = primaryText(darkTheme)
+    val mutedInk = secondaryText(darkTheme)
+    val toolbar = Color(0xFF211824)
     var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
     var body by remember(note?.id) { mutableStateOf(TextFieldValue(note?.content.orEmpty())) }
     var category by remember(note?.id) { mutableStateOf(note?.category ?: "Home") }
-    var photos by remember(note?.id, initialPhotos) { mutableStateOf(initialPhotos) }
+    var photos by remember(note?.id) { mutableStateOf(initialPhotos) }
+    var lastInitialPhotos by remember(note?.id) { mutableStateOf(initialPhotos) }
     var categoryMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var formatMenu by remember { mutableStateOf(false) }
@@ -810,12 +813,33 @@ private fun NoteEditorDialog(
         body = TextFieldValue(next, TextRange(start + value.length))
     }
 
-    fun insertLinePrefix(prefix: String) {
+    fun toggleLinePrefix(prefix: String) {
         val cursor = body.selection.start.coerceIn(0, body.text.length)
         val lineStart = body.text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)) + 1
-        val next = body.text.substring(0, lineStart) + prefix + body.text.substring(lineStart)
+        val lineEnd = body.text.indexOf('\n', cursor).let { if (it < 0) body.text.length else it }
+        val line = body.text.substring(lineStart, lineEnd)
+        val existing = Regex("^(?:☐ |• |\\\\d+\\\\. )").find(line)?.value.orEmpty()
+        val replacement = if (existing == prefix) "" else prefix
+        val next = body.text.replaceRange(lineStart, lineStart + existing.length, replacement)
         rememberCurrentText()
-        body = TextFieldValue(next, TextRange(cursor + prefix.length))
+        val delta = replacement.length - existing.length
+        val nextCursor = if (cursor >= lineStart + existing.length) cursor + delta else cursor
+        body = TextFieldValue(next, TextRange(nextCursor.coerceIn(0, next.length)))
+    }
+
+    fun insertPhotoAtCursor(uri: String) {
+        val cursor = body.selection.min.coerceIn(0, body.text.length)
+        val photoIndex = body.text.take(cursor).count { it == InlinePhotoMarker }
+        val next = body.text.substring(0, cursor) + InlinePhotoMarker + body.text.substring(cursor)
+        rememberCurrentText()
+        photos = photos.toMutableList().apply { add(photoIndex.coerceIn(0, size), uri) }
+        body = TextFieldValue(next, TextRange(cursor + 1))
+    }
+
+    LaunchedEffect(initialPhotos) {
+        val added = initialPhotos.filterNot { it in lastInitialPhotos }
+        added.forEach { uri -> if (photos.size < 10) insertPhotoAtCursor(uri) }
+        lastInitialPhotos = initialPhotos
     }
 
     fun wrapSelection(before: String, after: String) {
@@ -956,19 +980,19 @@ private fun NoteEditorDialog(
                     }
                 )
 
-                if (photos.isNotEmpty()) {
+                val inlinePhotoCount = body.text.count { it == InlinePhotoMarker }
+                val legacyPhotos = photos.drop(inlinePhotoCount)
+                if (legacyPhotos.isNotEmpty()) {
                     LazyRow(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        listItems(photos) { uri ->
+                        listItems(legacyPhotos) { uri ->
                             Box {
                                 NotePhoto(uri, Modifier.size(118.dp, 104.dp).clip(RoundedCornerShape(12.dp)))
-                                Surface(
-                                    color = Color(0xCC17131B), shape = CircleShape,
+                                Surface(color = Color(0xCC17131B), shape = CircleShape,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                                        .size(25.dp).clickable { photos = photos - uri }
-                                ) {
+                                        .size(25.dp).clickable { photos = photos - uri }) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.Close, "Remove photo", tint = Color.White,
                                             modifier = Modifier.size(15.dp))
@@ -980,30 +1004,72 @@ private fun NoteEditorDialog(
                 }
 
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    BasicTextField(
-                        value = body,
-                        onValueChange = { next ->
-                            if (next.text != body.text) {
-                                undoHistory.add(body.text)
-                                if (undoHistory.size > 60) undoHistory.removeAt(0)
-                                redoHistory.clear()
-                            }
-                            body = next
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = ink, fontSize = 19.sp, lineHeight = 29.sp
-                        ),
-                        decorationBox = { inner ->
-                            Box(Modifier.fillMaxSize()) {
-                                if (body.text.isBlank()) {
-                                    Text("Note here", color = mutedInk.copy(alpha = 0.42f),
-                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp))
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        val segments = body.text.split(InlinePhotoMarker)
+                        var globalStart = 0
+                        segments.forEachIndexed { index, segment ->
+                            val segmentStart = globalStart
+                            val globalSelection = body.selection.start
+                            val localSelection = if (globalSelection in segmentStart..(segmentStart + segment.length)) {
+                                TextRange((globalSelection - segmentStart).coerceIn(0, segment.length))
+                            } else TextRange(segment.length)
+                            BasicTextField(
+                                value = TextFieldValue(segment, localSelection),
+                                onValueChange = { next ->
+                                    val updated = body.text.replaceRange(
+                                        segmentStart, segmentStart + segment.length, next.text
+                                    )
+                                    if (updated != body.text) {
+                                        undoHistory.add(body.text)
+                                        if (undoHistory.size > 60) undoHistory.removeAt(0)
+                                        redoHistory.clear()
+                                    }
+                                    body = TextFieldValue(updated,
+                                        TextRange((segmentStart + next.selection.start).coerceIn(0, updated.length)))
+                                },
+                                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 32.dp),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    color = ink, fontSize = 19.sp, lineHeight = 29.sp
+                                ),
+                                decorationBox = { inner ->
+                                    Box {
+                                        if (body.text.isBlank()) {
+                                            Text("Note here", color = mutedInk.copy(alpha = 0.55f),
+                                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp))
+                                        }
+                                        inner()
+                                    }
                                 }
-                                inner()
+                            )
+                            globalStart += segment.length
+                            if (index < segments.lastIndex) {
+                                val uri = photos.getOrNull(index)
+                                if (uri != null) {
+                                    val markerPosition = globalStart
+                                    Box(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                                        NotePhoto(uri, Modifier.fillMaxWidth().heightIn(max = 230.dp)
+                                            .clip(RoundedCornerShape(12.dp)))
+                                        Surface(color = Color(0xCC17131B), shape = CircleShape,
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                                                .size(27.dp).clickable {
+                                                    body = TextFieldValue(
+                                                        body.text.removeRange(markerPosition, markerPosition + 1),
+                                                        TextRange(markerPosition))
+                                                    photos = photos.toMutableList().apply {
+                                                        if (index in indices) removeAt(index)
+                                                    }
+                                                }) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.Close, "Remove photo", tint = Color.White,
+                                                    modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                                globalStart += 1
                             }
                         }
-                    )
+                    }
                 }
 
                 if (formatMenu) {
@@ -1031,7 +1097,7 @@ private fun NoteEditorDialog(
                         Box {
                             EditorToolButton(Icons.Default.TextFields, "Text formatting") { formatMenu = !formatMenu }
                         }
-                        EditorToolButton(Icons.Default.CheckBox, "Checklist") { insertLinePrefix("☐ ") }
+                        EditorToolButton(Icons.Default.CheckBox, "Checklist") { toggleLinePrefix("☐ ") }
                         EditorToolButton(Icons.Default.Mic, "Voice input") {
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -1052,8 +1118,8 @@ private fun NoteEditorDialog(
                                 }
                             }
                         }
-                        EditorToolButton(Icons.Default.FormatListBulleted, "Bullet points") { insertLinePrefix("• ") }
-                        EditorToolButton(Icons.Default.FormatListNumbered, "Numbered list") { insertLinePrefix("1. ") }
+                        EditorToolButton(Icons.Default.FormatListBulleted, "Bullet points") { toggleLinePrefix("• ") }
+                        EditorToolButton(Icons.Default.FormatListNumbered, "Numbered list") { toggleLinePrefix("1. ") }
                     }
                 }
                 Text(
