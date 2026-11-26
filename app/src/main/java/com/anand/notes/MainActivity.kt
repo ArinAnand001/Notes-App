@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private var driveAuthorizationIsAutomatic = false
     private var driveAuthorizationInProgress = false
     private var driveBackupRunning = false
+    private var driveSyncQueued = false
     private var updateDownloadId: Long? = null
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -152,6 +153,7 @@ class MainActivity : ComponentActivity() {
                     onGoogleSignIn = ::signInWithGoogle,
                     onGoogleSignOut = ::signOutGoogle,
                     onDriveBackup = { requestDriveAccess() },
+                    onAutoDriveSync = { requestDriveAccess(automatic = true) },
                     pinEnabled = PinLockManager.hasPin(this),
                     onPinSet = { pin ->
                         PinLockManager.setPin(this, pin)
@@ -287,7 +289,19 @@ class MainActivity : ComponentActivity() {
         }
         val syncPrefs = getSharedPreferences("my_notes_sync", MODE_PRIVATE)
         if (automatic && syncPrefs.getString("declined_drive_email", null) == user.email) return
-        if (driveAuthorizationInProgress || driveBackupRunning) return
+        val previouslySyncedAccount = syncPrefs.getString("drive_account_email", null)
+        if (automatic && !previouslySyncedAccount.isNullOrBlank() &&
+            !previouslySyncedAccount.equals(user.email, ignoreCase = true)
+        ) {
+            showMessage("This device was previously synced with " + previouslySyncedAccount +
+                ". Open Sync & Backup to connect this Google account.")
+            return
+        }
+        if (driveAuthorizationInProgress) return
+        if (driveBackupRunning) {
+            if (automatic) driveSyncQueued = true
+            return
+        }
         if (!automatic) syncPrefs.edit().remove("declined_drive_email").apply()
 
         driveAuthorizationIsAutomatic = automatic
@@ -340,6 +354,10 @@ class MainActivity : ComponentActivity() {
                     DriveBackupClient.backupAndMerge(applicationContext, localNotes, accessToken)
                 }
                 viewModel.applySyncedNotes(result.notes)
+                GoogleAuthManager.currentUser(this@MainActivity)?.email?.let { email ->
+                    getSharedPreferences("my_notes_sync", MODE_PRIVATE).edit()
+                        .putString("drive_account_email", email).apply()
+                }
                 if (showResult) {
                     val count = result.notes.count { !it.isDeleted }
                     val photoCount = result.notes.sumOf { note ->
@@ -355,6 +373,10 @@ class MainActivity : ComponentActivity() {
                 showMessage(error.localizedMessage ?: "Google Drive backup failed.")
             } finally {
                 driveBackupRunning = false
+                if (driveSyncQueued) {
+                    driveSyncQueued = false
+                    requestDriveAccess(automatic = true)
+                }
             }
         }
     }
