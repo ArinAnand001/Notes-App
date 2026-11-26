@@ -5,9 +5,10 @@
 - [x] Kotlin + Jetpack Compose Android application.
 - [x] Room local database with migrations.
 - [x] Google sign-in through Credential Manager and Supabase Auth.
-- [x] Explicit Google Drive app-data authorization.
-- [x] Manual ZIP backup/merge with attached photo bytes.
+- [x] Google Drive app-data authorization after Google sign-in.
+- [x] Event-driven ZIP backup/merge after note saves and restored sign-in sessions, including attached photo bytes.
 - [x] Note creation, editing, search, categories, pin and star.
+- [x] Monthly calendar and paper-style note editor with formatting, checklist, voice, drawing, photos, emoji, bullets and numbering.
 - [x] Archive, restore, delete confirmation and seven-day Trash.
 - [x] Permanent deletion markers to prevent backup resurrection.
 - [x] PIN lock, auto-lock, screenshot blocking and themes.
