@@ -74,7 +74,7 @@ jobs:
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.anand.notes' versionCode='11' versionName='1.1.0'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.anand.notes' versionCode='12' versionName='1.2.0'"
 
       - name: Upload signed release APK
         if: github.event_name != 'pull_request'
@@ -97,9 +97,9 @@ jobs:
           fi
 
           APK="app/build/outputs/apk/release/app-release.apk"
-          APK_URL="$SUPABASE_URL/storage/v1/object/public/app-updates/MyNotes-1.1.0.apk"
+          APK_URL="$SUPABASE_URL/storage/v1/object/public/app-updates/MyNotes-1.2.0.apk"
 
-          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.1.0.apk" \
+          curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.2.0.apk" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
             -H "Content-Type: application/vnd.android.package-archive" \
             -H "Cache-Control: public, max-age=31536000, immutable" \
@@ -108,9 +108,9 @@ jobs:
           cat > version.json <<'EOF'
           {
             "versionCode": 11,
-            "versionName": "1.1.0",
-            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.1.0.apk",
-            "releaseNotes": "Improved Drive backup restore and deletion sync; signed release build."
+            "versionName": "1.2.0",
+            "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.2.0.apk",
+            "releaseNotes": "Midnight Plum redesign, calendar, rich note editor and automatic Google Drive sync."
           }
           EOF
 
@@ -125,8 +125,8 @@ jobs:
           import json, sys
           manifest = json.load(sys.stdin)
           assert manifest.get("versionCode") == 11, manifest
-          assert manifest.get("versionName") == "1.1.0", manifest
-          assert manifest.get("apkUrl", "").endswith("/MyNotes-1.1.0.apk"), manifest
+          assert manifest.get("versionName") == "1.2.0", manifest
+          assert manifest.get("apkUrl", "").endswith("/MyNotes-1.2.0.apk"), manifest
           print("Published update manifest verified:", manifest["versionName"], manifest["versionCode"])
           '
 
