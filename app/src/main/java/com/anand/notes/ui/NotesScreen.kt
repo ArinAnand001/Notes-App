@@ -1363,7 +1363,7 @@ private fun SettingsScreen(
         }
         item {
             SettingsSection("APPEARANCE", darkTheme) {
-                SettingsSwitchRow(Icons.Default.Settings, "Midnight Plum · Black theme",
+                SettingsSwitchRow(Icons.Default.Settings, "Dark Theme",
                     if (darkTheme) "Switch to light appearance" else "Switch to dark appearance",
                     darkTheme, onDarkThemeChange)
             }
