@@ -35,8 +35,8 @@ object NoteSyncMerger {
                 }
                 localNote.updatedAt >= remoteNote.updatedAt -> localNote
                 !remoteSupportsPhotoAttachments &&
-                    parsePhotoUris(remoteNote.imageUris).isEmpty() &&
-                    parsePhotoUris(localNote.imageUris).isNotEmpty() ->
+                    !hasPhotoUris(remoteNote.imageUris) &&
+                    hasPhotoUris(localNote.imageUris) ->
                     remoteNote.copy(imageUris = localNote.imageUris)
                 else -> remoteNote
             }
@@ -65,8 +65,11 @@ object NoteSyncMerger {
         )
     }
 
-    private fun parsePhotoUris(value: String): List<String> = runCatching {
-        val array = org.json.JSONArray(value)
-        List(array.length()) { index -> array.getString(index) }
-    }.getOrDefault(emptyList())
+    // imageUris is always written as a compact JSON array by this app's editor.
+    // Avoid Android's framework org.json implementation here so the merge policy
+    // remains directly testable in local JVM unit tests.
+    private fun hasPhotoUris(value: String): Boolean {
+        val encoded = value.trim()
+        return encoded.length > 2 && encoded.startsWith("[") && encoded.endsWith("]")
+    }
 }
