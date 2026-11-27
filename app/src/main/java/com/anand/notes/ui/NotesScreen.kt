@@ -99,6 +99,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
@@ -138,14 +139,14 @@ import java.text.DateFormat
 import java.util.Date
 import java.net.URL
 
-private val AppBackground = Color.Black
+private val AppBackground = Color(0xFF120C19)
 private val CardBackground = Color(0xFF21172B)
 private val CardBorder = Color(0xFF312249)
 private val Accent = Color(0xFF312249)
 private val MidnightPlum = Color(0xFF312249)
 private const val InlinePhotoMarker: Char = '\uFFFC'
 private val Gold = Color(0xFF312249)
-private val Muted = Color.White.copy(alpha = 0.72f)
+private val Muted = Color.White.copy(alpha = 0.78f)
 
 private fun screenBackground(dark: Boolean) = AppBackground
 private fun cardBackground(dark: Boolean) = CardBackground
@@ -153,8 +154,8 @@ private fun borderColor(dark: Boolean) = CardBorder
 private fun primaryText(dark: Boolean) = Color.White
 private fun secondaryText(dark: Boolean) = Muted
 private fun accentColor(dark: Boolean) = Accent
-private fun categoryTint(category: String, dark: Boolean): Color = Color(0xFF120C19)
-private fun categoryAccent(category: String): Color = Color(0xFF312249)
+private fun categoryTint(category: String, dark: Boolean): Color = AppBackground
+private fun categoryAccent(category: String): Color = Accent
 private val NoteCategories = listOf("Home", "Work", "General", "Personal", "Ideas", "Important")
 private enum class MainTab { CATEGORIES, SEARCH, STARRED, ARCHIVE, SETTINGS }
 
@@ -250,19 +251,43 @@ fun NotesScreen(
 
     MaterialTheme(
         typography = serifTypography,
-        colorScheme = MaterialTheme.colorScheme.copy(
-            primary = accentColor(darkTheme),
-            onPrimary = if (darkTheme) Color.White else Color.White,
-            secondary = if (darkTheme) Gold else Color(0xFF312249),
-            background = screenBackground(darkTheme),
-            surface = cardBackground(darkTheme),
-            surfaceVariant = Color(0xFF120C19),
-            onSurface = primaryText(darkTheme),
-            onSurfaceVariant = secondaryText(darkTheme),
-            onBackground = primaryText(darkTheme),
+        colorScheme = darkColorScheme(
+            primary = Accent,
+            onPrimary = Color.White,
+            primaryContainer = CardBackground,
+            onPrimaryContainer = Color.White,
+            secondary = Accent,
+            onSecondary = Color.White,
+            secondaryContainer = CardBackground,
+            onSecondaryContainer = Color.White,
+            tertiary = Accent,
+            onTertiary = Color.White,
+            tertiaryContainer = AppBackground,
+            onTertiaryContainer = Color.White,
+            background = AppBackground,
+            onBackground = Color.White,
+            surface = CardBackground,
+            onSurface = Color.White,
+            surfaceVariant = AppBackground,
+            onSurfaceVariant = Color.White,
+            surfaceTint = Accent,
+            inverseSurface = CardBackground,
+            inverseOnSurface = Color.White,
+            inversePrimary = Accent,
             error = Color.White,
+            onError = Color.Black,
+            errorContainer = CardBackground,
+            onErrorContainer = Color.White,
             outline = CardBorder,
-            outlineVariant = CardBorder
+            outlineVariant = CardBorder,
+            scrim = Color.Black,
+            surfaceBright = CardBackground,
+            surfaceDim = Color.Black,
+            surfaceContainer = CardBackground,
+            surfaceContainerHigh = CardBackground,
+            surfaceContainerHighest = CardBorder,
+            surfaceContainerLow = AppBackground,
+            surfaceContainerLowest = Color.Black
         )
     ) {
         Scaffold(
@@ -686,7 +711,7 @@ private fun NoteCard(
     onPin: () -> Unit,
     onArchive: () -> Unit = {}, archiveLabel: String = "Archive"
 ) {
-    val noteTint = if (darkTheme) Color(0xFF21172B) else Color(0xFF21172B)
+    val noteTint = CardBackground
     val categoryColor = categoryAccent(note.category)
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
@@ -990,7 +1015,7 @@ private fun NoteEditorDialog(
                         listItems(legacyPhotos) { uri ->
                             Box {
                                 NotePhoto(uri, Modifier.size(118.dp, 104.dp).clip(RoundedCornerShape(12.dp)))
-                                Surface(color = Color(0xCC000000), shape = CircleShape,
+                                Surface(color = Color.Black.copy(alpha = 0.8f), shape = CircleShape,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
                                         .size(25.dp).clickable { photos = photos - uri }) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -1311,7 +1336,7 @@ private fun SettingsScreen(
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     ProfileAvatar(user = user, darkTheme = darkTheme, modifier = Modifier.size(50.dp))
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text(user?.displayName ?: "Not signed in", fontWeight = FontWeight.SemiBold)
+                        Text(user?.displayName ?: "Not signed in", fontWeight = FontWeight.SemiBold, color = Color.White)
                         Text(user?.email ?: "Sign in to connect your Google account",
                             color = Muted, style = MaterialTheme.typography.bodySmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1454,7 +1479,7 @@ private fun SettingsScreen(
 @Composable
 private fun SettingsSection(title: String, darkTheme: Boolean, content: @Composable () -> Unit) {
     Column {
-        Text(title, color = accentColor(darkTheme), style = MaterialTheme.typography.labelSmall,
+        Text(title, color = secondaryText(darkTheme), style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         Surface(color = cardBackground(darkTheme), shape = RoundedCornerShape(22.dp),
@@ -1466,7 +1491,7 @@ private fun SettingsSection(title: String, darkTheme: Boolean, content: @Composa
 private fun SettingsRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+        Surface(color = AppBackground,
             shape = RoundedCornerShape(12.dp), modifier = Modifier.size(40.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
@@ -1485,7 +1510,7 @@ private fun SettingsSwitchRow(
     icon: ImageVector, title: String, subtitle: String,
     checked: Boolean, onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
             shape = RoundedCornerShape(12.dp), modifier = Modifier.size(40.dp)) {
@@ -1523,14 +1548,14 @@ fun PinLockScreen(accountEmail: String? = null, onUnlock: (String) -> Boolean) {
     ) {
         Surface(color = Color(0xFF312249), shape = CircleShape, modifier = Modifier.size(76.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Lock, null, tint = Gold, modifier = Modifier.size(32.dp))
+                Icon(Icons.Default.Lock, null, tint = Color.White, modifier = Modifier.size(32.dp))
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text("MY NOTES", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Accent, letterSpacing = 3.sp)
+        Text("My Notes is locked", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium, color = Color.White, letterSpacing = 0.sp)
         Spacer(Modifier.height(7.dp))
         Text("Enter your PIN", color = Color.White)
-        if (!accountEmail.isNullOrBlank()) Text(accountEmail, color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall)
+        if (!accountEmail.isNullOrBlank()) Text(accountEmail, color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             repeat(4) { index ->

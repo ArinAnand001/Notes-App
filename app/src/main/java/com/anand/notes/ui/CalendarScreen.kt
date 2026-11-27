@@ -57,10 +57,10 @@ fun CalendarDialog(
     onDismiss: () -> Unit,
     onOpenNote: (NoteEntity) -> Unit
 ) {
-    val background = Color.Black
+    val background = Color(0xFF120C19)
     val surface = Color(0xFF21172B)
     val text = Color.White
-    val muted = Color.White.copy(alpha = 0.72f)
+    val muted = Color.White.copy(alpha = 0.78f)
     val accent = Color(0xFF312249)
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
