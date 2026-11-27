@@ -74,7 +74,7 @@ jobs:
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.anand.notes' versionCode='14' versionName='1.3.1'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.anand.notes' versionCode='15' versionName='1.3.2'"
 
       - name: Upload signed release APK
         if: github.event_name != 'pull_request'
@@ -97,7 +97,7 @@ jobs:
           fi
 
           APK="app/build/outputs/apk/release/app-release.apk"
-          APK_URL="$SUPABASE_URL/storage/v1/object/public/app-updates/MyNotes-1.3.1.apk"
+          APK_URL="$SUPABASE_URL/storage/v1/object/public/app-updates/MyNotes-1.3.2.apk"
 
           curl --fail --silent --show-error -X POST "$SUPABASE_URL/storage/v1/object/app-updates/MyNotes-1.3.1.apk" \
             -H "apikey: $SUPABASE_SECRET_KEY" \
@@ -107,8 +107,8 @@ jobs:
 
           cat > version.json <<'EOF'
           {
-            "versionCode": 14,
-            "versionName": "1.3.1",
+            "versionCode": 15,
+            "versionName": "1.3.2",
             "apkUrl": "https://yjlnvdyydwdmylyzccbs.supabase.co/storage/v1/object/public/app-updates/MyNotes-1.3.1.apk",
             "releaseNotes": "Violet dark theme refresh across notes, settings, welcome and app-lock screens."
           }
@@ -124,8 +124,8 @@ jobs:
           printf '%s' "$PUBLISHED_MANIFEST" | python3 -c '
           import json, sys
           manifest = json.load(sys.stdin)
-          assert manifest.get("versionCode") == 14, manifest
-          assert manifest.get("versionName") == "1.3.1", manifest
+          assert manifest.get("versionCode") == 15, manifest
+          assert manifest.get("versionName") == "1.3.2", manifest
           assert manifest.get("apkUrl", "").endswith("/MyNotes-1.3.1.apk"), manifest
           print("Published update manifest verified:", manifest["versionName"], manifest["versionCode"])
           '

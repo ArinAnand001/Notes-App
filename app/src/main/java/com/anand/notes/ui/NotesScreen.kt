@@ -137,23 +137,23 @@ import java.text.DateFormat
 import java.util.Date
 import java.net.URL
 
-private val AppBackground = Color(0xFF09090C)
-private val CardBackground = Color(0xFF211824)
-private val CardBorder = Color(0xFF38283F)
-private val Accent = Color(0xFF9565A8)
-private val MidnightPlum = Color(0xFF9565A8)
+private val AppBackground = Color(0xFF0B0710)
+private val CardBackground = Color(0xFF1B1422)
+private val CardBorder = Color(0xFF392641)
+private val Accent = Color(0xFFA45BFF)
+private val MidnightPlum = Color(0xFFA45BFF)
 private const val InlinePhotoMarker: Char = '\uFFFC'
-private val Gold = Color(0xFFD4B66A)
-private val Muted = Color(0xFFB4A8B9)
+private val Gold = Color(0xFFB78AFF)
+private val Muted = Color(0xFFB5A7C0)
 
 private fun screenBackground(dark: Boolean) =
     if (dark) AppBackground else Color(0xFFF3F5FB)
 
 private fun cardBackground(dark: Boolean) =
-    if (dark) Color(0xFF1D1521) else Color.White
+    if (dark) Color(0xFF1B1422) else Color.White
 
 private fun borderColor(dark: Boolean) =
-    if (dark) CardBorder else Color(0xFFE3E7F0)
+    if (dark) Color(0xFF392641) else Color(0xFFE3E7F0)
 
 private fun primaryText(dark: Boolean) =
     if (dark) Color(0xFFF5F6FC) else Color(0xFF202337)
@@ -259,7 +259,7 @@ fun NotesScreen(
             secondary = if (darkTheme) Gold else Color(0xFF168F83),
             background = screenBackground(darkTheme),
             surface = cardBackground(darkTheme),
-            surfaceVariant = if (darkTheme) Color(0xFF252C3D) else Color(0xFFEAEDF5),
+            surfaceVariant = if (darkTheme) Color(0xFF2A2032) else Color(0xFFEAEDF5),
             onSurface = primaryText(darkTheme),
             onSurfaceVariant = secondaryText(darkTheme),
             onBackground = primaryText(darkTheme)
@@ -323,7 +323,7 @@ fun NotesScreen(
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = accentColor(darkTheme),
                             selectedTextColor = accentColor(darkTheme),
-                            indicatorColor = if (darkTheme) Color(0xFF42234F) else Color(0xFFEAE7FF),
+                            indicatorColor = if (darkTheme) Color(0xFF382344) else Color(0xFFEAE7FF),
                             unselectedIconColor = secondaryText(darkTheme),
                             unselectedTextColor = secondaryText(darkTheme)
                         ),
@@ -686,13 +686,13 @@ private fun NoteCard(
     onPin: () -> Unit,
     onArchive: () -> Unit = {}, archiveLabel: String = "Archive"
 ) {
-    val noteTint = Color(0xFFFFF2D5)
+    val noteTint = if (darkTheme) Color(0xFF1B1422) else Color(0xFFFFF2D5)
     val categoryColor = categoryAccent(note.category)
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
         colors = CardDefaults.cardColors(containerColor = noteTint),
         shape = RoundedCornerShape(21.dp),
-        border = BorderStroke(1.dp, if (darkTheme) Color.White.copy(alpha = 0.07f) else Color(0xFFE7EAF2)),
+        border = BorderStroke(1.dp, if (darkTheme) Color(0xFF392641) else Color(0xFFE7EAF2)),
         elevation = CardDefaults.cardElevation(defaultElevation = if (darkTheme) 1.dp else 2.dp)
     ) {
         Column(Modifier.padding(12.dp)) {
@@ -707,20 +707,20 @@ private fun NoteCard(
                 }
             }
             Spacer(Modifier.height(11.dp))
-            Text(note.title.ifBlank { "Untitled note" }, color = Color(0xFF1C1720),
+            Text(note.title.ifBlank { "Untitled note" }, color = primaryText(darkTheme),
                 fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note.content.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(note.content,
-                    color = Color(0xFF5E5860),
+                    color = secondaryText(darkTheme),
                     maxLines = 5, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, lineHeight = 19.sp)
             }
             Spacer(Modifier.height(11.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(note.updatedAt)),
-                    color = Color(0xFF99918A), style = MaterialTheme.typography.labelSmall,
+                    color = secondaryText(darkTheme), style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f))
                 IconButton(onClick = onPin, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.Bookmarks, if (note.isPinned) "Unpin note" else "Pin note",
@@ -729,7 +729,7 @@ private fun NoteCard(
                 }
                 IconButton(onClick = onStar, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.Star, "Star note",
-                        tint = if (note.isStarred) Color(0xFFE7B957) else secondaryText(darkTheme),
+                        tint = if (note.isStarred) accentColor(darkTheme) else secondaryText(darkTheme),
                         modifier = Modifier.size(17.dp))
                 }
                 IconButton(onClick = onArchive, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Archive, archiveLabel, tint = secondaryText(darkTheme), modifier = Modifier.size(17.dp)) }
