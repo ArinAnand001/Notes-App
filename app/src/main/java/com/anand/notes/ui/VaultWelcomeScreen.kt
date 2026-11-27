@@ -22,10 +22,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val VaultBackground = Color(0xFF100A14)
-private val VaultPanel = Color(0xFF1F1423)
-private val VaultPurple = Color(0xFF542A68)
-private val VaultGold = Color(0xFFD4B66A)
+private val VaultBackground = Color(0xFF09070C)
+private val VaultPanel = Color(0xFF1A1420)
+private val VaultPurple = Color(0xFF713C91)
+private val VaultGold = Color(0xFFA66BC2)
 
 @Composable
 fun WelcomeLoadingScreen() {
@@ -41,7 +41,7 @@ fun VaultWelcomeScreen(
 ) {
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF24122B), VaultBackground, Color(0xFF0D0910)))
+            Brush.verticalGradient(listOf(Color(0xFF21122B), VaultBackground, Color(0xFF09070C)))
         ).padding(horizontal = 28.dp, vertical = 30.dp)
     ) {
         Column(
@@ -63,7 +63,7 @@ fun VaultWelcomeScreen(
                 fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
             Spacer(Modifier.height(10.dp))
             Text("Your private space for thoughts and ideas",
-                color = Color(0xFFB8AABA), fontSize = 13.sp, textAlign = TextAlign.Center)
+                color = Color(0xFFB6A9BA), fontSize = 13.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(34.dp))
             Surface(
                 color = VaultPanel.copy(alpha = 0.92f),
@@ -78,7 +78,7 @@ fun VaultWelcomeScreen(
                         fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     Text("Sign in to connect Google Drive backup, or continue as a guest and keep notes on this device.",
-                        color = Color(0xFFB8AABA), fontSize = 13.sp, lineHeight = 19.sp,
+                        color = Color(0xFFB6A9BA), fontSize = 13.sp, lineHeight = 19.sp,
                         textAlign = TextAlign.Center)
                     Spacer(Modifier.height(24.dp))
                     Button(
@@ -86,8 +86,8 @@ fun VaultWelcomeScreen(
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFF8F5F8),
-                            contentColor = Color(0xFF211624)
+                            containerColor = Color(0xFFF5EFF8),
+                            contentColor = Color(0xFF17121B)
                         )
                     ) {
                         Text("Continue with Google", fontWeight = FontWeight.SemiBold)
@@ -99,7 +99,7 @@ fun VaultWelcomeScreen(
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
-                            contentColor = Color(0xFFD9CADA)
+                            contentColor = Color(0xFFD6CBDD)
                         )
                     ) {
                         Text("Continue as guest", fontWeight = FontWeight.Medium)
@@ -108,7 +108,7 @@ fun VaultWelcomeScreen(
             }
         }
         Text("Encrypted account session  •  Local notes stay on this device",
-            color = Color(0xFF776B7A), fontSize = 10.sp,
+            color = Color(0xFF827587), fontSize = 10.sp,
             modifier = Modifier.align(Alignment.BottomCenter), textAlign = TextAlign.Center)
     }
 }
