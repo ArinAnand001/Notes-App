@@ -1188,7 +1188,7 @@ private fun DrawPadDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                 }
                 Canvas(
                     Modifier.fillMaxWidth().weight(1f).padding(4.dp)
-                        .background(Color.White, RoundedCornerShape(12.dp))
+                        .background(Color(0xFF120C19), RoundedCornerShape(12.dp))
                         .onSizeChanged { canvasSize = it }
                         .pointerInput(Unit) {
                             detectDragGestures(
@@ -1437,7 +1437,7 @@ private fun SettingsScreen(
                 }
             },
             confirmButton = {
-                Button(colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black), onClick = { submitPin() }, enabled = pinInput.length == 4) { Text("Continue") }
+                Button(colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.White), onClick = { submitPin() }, enabled = pinInput.length == 4) { Text("Continue") }
             },
             dismissButton = {
                 TextButton(onClick = { pinStage = "idle"; pinInput = ""; pinError = "" }) { Text("Cancel") }
