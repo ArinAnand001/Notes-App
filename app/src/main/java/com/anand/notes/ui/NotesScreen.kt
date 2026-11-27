@@ -1415,7 +1415,9 @@ private fun SettingsScreen(
         }
         AlertDialog(
             onDismissRequest = { pinStage = "idle"; pinInput = ""; pinError = "" },
-            colors = androidx.compose.material3.AlertDialogDefaults.colors(containerColor = cardBackground(darkTheme), titleContentColor = primaryText(darkTheme), textContentColor = secondaryText(darkTheme)),
+            containerColor = cardBackground(darkTheme),
+            titleContentColor = primaryText(darkTheme),
+            textContentColor = secondaryText(darkTheme),
             title = { Text(title, color = primaryText(darkTheme)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
