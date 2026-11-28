@@ -57,11 +57,11 @@ fun CalendarDialog(
     onDismiss: () -> Unit,
     onOpenNote: (NoteEntity) -> Unit
 ) {
-    val background = if (darkTheme) Color(0xFF0B0A0D) else Color(0xFFFBF9FC)
-    val surface = if (darkTheme) Color(0xFF211824) else Color.White
-    val text = if (darkTheme) Color(0xFFF5EDF8) else Color(0xFF201824)
-    val muted = if (darkTheme) Color(0xFFB5A8BC) else Color(0xFF77707D)
-    val accent = Color(0xFFB18AC8)
+    val background = if (darkTheme) Color(0xFF120C19) else Color(0xFFFBF9FC)
+    val surface = if (darkTheme) Color(0xFF21172B) else Color.White
+    val text = if (darkTheme) Color.White else Color(0xFF201824)
+    val muted = if (darkTheme) Color.White.copy(alpha = 0.76f) else Color(0xFF77707D)
+    val accent = Color(0xFF312249)
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()) }
@@ -85,7 +85,7 @@ fun CalendarDialog(
             modifier = Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f),
             color = background,
             shape = RoundedCornerShape(26.dp),
-            border = BorderStroke(1.dp, if (darkTheme) Color(0xFF3A2A42) else Color(0xFFE8E0EB))
+            border = BorderStroke(1.dp, if (darkTheme) Color(0xFF312249) else Color(0xFFE8E0EB))
         ) {
             Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -195,7 +195,7 @@ fun CalendarDialog(
                                 modifier = Modifier.fillMaxWidth().clickable { onOpenNote(note) },
                                 colors = CardDefaults.cardColors(containerColor = surface),
                                 shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, if (darkTheme) Color(0xFF3A2A42) else Color(0xFFE9E2EC))
+                                border = BorderStroke(1.dp, if (darkTheme) Color(0xFF312249) else Color(0xFFE9E2EC))
                             ) {
                                 Column(Modifier.padding(13.dp)) {
                                     Text(note.title.ifBlank { "Untitled note" },
