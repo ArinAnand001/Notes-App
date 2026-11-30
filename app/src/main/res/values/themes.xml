@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Midnight Plum: the splash window and system bars start on the dark page colour
+         (the bg token, #0C0911). MidnightPlumTheme recolours the bars to match the
+         in-app light or dark mode. -->
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#0C0911</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#120C19</item>
-        <item name="android:navigationBarColor">#120C19</item>
+        <item name="android:statusBarColor">#0C0911</item>
+        <item name="android:navigationBarColor">#0C0911</item>
     </style>
 </resources>

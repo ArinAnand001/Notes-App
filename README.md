@@ -14,6 +14,21 @@ A native Android notes app built with Kotlin, Jetpack Compose and Room. The app 
 - Google Drive backup/merge after Drive access is granted; automatic sync after sign-in and note saves while the app is active, including attached photo bytes.
 - In-app update check backed by a public Supabase Storage manifest and APK.
 
+## Theme: Midnight Plum
+
+The app uses the Midnight Plum design theme: deep purple and near-black in dark mode, a soft lilac in light mode.
+It is ported from the theme's CSS (`midnight-plum.css`), keeping the same token names.
+
+- `ui/theme/MidnightPlum.kt` holds the dark and light palettes, the eight note colours, the type scale, the corner radii
+  and `MidnightPlumTheme(darkTheme) { ... }`, which also colours the status and navigation bars.
+- Inside the theme, read tokens with `MaterialTheme.plum.accent`, `.ink2`, `.surface`, and so on, or use the standard
+  Material colour roles, which are mapped to the same palette.
+- `res/drawable/ic_plum_logo.xml` is the theme's logo, used on the welcome and PIN lock screens.
+- `res/values/themes.xml` starts the splash window and system bars on the dark page colour so there is no flash.
+- Note cards take their colour from the note's category (Home, Work, General, Personal, Ideas, Important).
+
+To change a colour, edit it once in `PlumDark` or `PlumLight`.
+
 ## Where data is stored
 
 | Data | Storage location |

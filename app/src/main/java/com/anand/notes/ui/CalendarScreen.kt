@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.anand.notes.data.NoteEntity
+import com.anand.notes.ui.theme.plumPalette
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -57,11 +58,12 @@ fun CalendarDialog(
     onDismiss: () -> Unit,
     onOpenNote: (NoteEntity) -> Unit
 ) {
-    val background = if (darkTheme) Color(0xFF120C19) else Color(0xFFFBF9FC)
-    val surface = if (darkTheme) Color(0xFF21172B) else Color.White
-    val text = if (darkTheme) Color.White else Color(0xFF201824)
-    val muted = if (darkTheme) Color.White.copy(alpha = 0.76f) else Color(0xFF77707D)
-    val accent = Color(0xFF312249)
+    // Midnight Plum tokens - see ui/theme/MidnightPlum.kt.
+    val palette = plumPalette(darkTheme)
+    val background = palette.bg
+    val text = palette.ink
+    val muted = palette.ink2
+    val accent = palette.accent
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()) }
@@ -84,8 +86,8 @@ fun CalendarDialog(
         Surface(
             modifier = Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f),
             color = background,
-            shape = RoundedCornerShape(26.dp),
-            border = BorderStroke(1.dp, if (darkTheme) Color(0xFF312249) else Color(0xFFE8E0EB))
+            shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(1.dp, palette.line2)
         ) {
             Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -136,7 +138,7 @@ fun CalendarDialog(
                                     .clickable(enabled = date != null) {
                                         if (date != null) selectedDate = date
                                     },
-                                color = if (isSelected) accent.copy(alpha = 0.25f) else Color.Transparent,
+                                color = if (isSelected) palette.accentSoft else Color.Transparent,
                                 shape = RoundedCornerShape(12.dp),
                                 border = when {
                                     isSelected -> BorderStroke(1.dp, accent)
@@ -193,9 +195,9 @@ fun CalendarDialog(
                         items(selectedNotes, key = { it.id }) { note ->
                             Card(
                                 modifier = Modifier.fillMaxWidth().clickable { onOpenNote(note) },
-                                colors = CardDefaults.cardColors(containerColor = surface),
+                                colors = CardDefaults.cardColors(containerColor = palette.categoryColor(note.category)),
                                 shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, if (darkTheme) Color(0xFF312249) else Color(0xFFE9E2EC))
+                                border = BorderStroke(1.dp, palette.line2)
                             ) {
                                 Column(Modifier.padding(13.dp)) {
                                     Text(note.title.ifBlank { "Untitled note" },
