@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
             if (isLocked) {
                 PinLockScreen(
                     accountEmail = viewModel.googleUser.value?.email,
+                    darkTheme = darkTheme,
                     onUnlock = { enteredPin ->
                         val verified = PinLockManager.verify(this@MainActivity, enteredPin)
                         if (verified) {
@@ -135,9 +136,10 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             } else if (!authReady) {
-                WelcomeLoadingScreen()
+                WelcomeLoadingScreen(darkTheme = darkTheme)
             } else if (showWelcome) {
                 VaultWelcomeScreen(
+                    darkTheme = darkTheme,
                     onGoogleSignIn = ::signInWithGoogle,
                     onContinueAsGuest = {
                         getSharedPreferences("my_notes_onboarding", MODE_PRIVATE)
